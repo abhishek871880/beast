@@ -1,0 +1,181 @@
+﻿<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beast User Portal</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:15px system-ui,-apple-system,sans-serif;background:#080a0f;color:#f5f7fa}.shell{max-width:1100px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.brand{font-size:23px;font-weight:800}.muted{color:#8f99a8}.card{background:#11151c;border:1px solid #252c37;border-radius:18px;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.hero{padding:26px;background:linear-gradient(145deg,#121a28,#0e1219);border:1px solid #293343;border-radius:22px;margin-bottom:18px}.status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;background:#1b2430;font-size:13px}.dot{width:8px;height:8px;border-radius:50%;background:#697383}.online .dot{background:#35d399}.btn{border:1px solid rgba(255,255,255,.06);border-radius:11px;padding:11px 14px;background:linear-gradient(180deg,#3478ff,#2563eb);color:#fff;font-weight:750;cursor:pointer;transition:transform .08s ease,filter .16s ease,box-shadow .16s ease,background .16s ease}.btn:hover{filter:brightness(1.06);box-shadow:0 4px 16px rgba(0,0,0,.22)}.btn:active{transform:translateY(1px) scale(.975);filter:brightness(.94);box-shadow:inset 0 2px 5px rgba(0,0,0,.3)}.btn:disabled{opacity:.45;cursor:not-allowed}.ghost{background:#202733}.danger{background:#8f241c}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.small{font-size:13px}.module{padding:8px 10px;border:1px solid #29313d;border-radius:10px;display:inline-block;margin:4px 4px 0 0;color:#cbd3df}.stat{background:#0c1015;border:1px solid #252c37;border-radius:14px;padding:16px}.stat b{display:block;font-size:12px;color:#7f8ca0;margin-bottom:6px}.stat strong{font-size:18px}.viewer img,.viewer video{width:100%;margin-top:14px;border-radius:14px;background:#000;display:block}.camera-stage{position:relative;margin-top:14px;border-radius:14px;overflow:hidden;background:#000}.camera-stage video{margin:0;transform-origin:center center}.camera-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px;background:#0b0f15;border-top:1px solid #252c37}.camera-controls button{border:1px solid #303a49;border-radius:11px;padding:9px 12px;background:linear-gradient(180deg,#232b38,#1a202a);color:#f5f7fa;font-weight:750;cursor:pointer;transition:transform .08s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease}.camera-controls button:hover{background:#2a3443;border-color:#465366}.camera-controls button:active{transform:translateY(1px) scale(.97);box-shadow:inset 0 2px 5px rgba(0,0,0,.35)}.camera-controls button.active,.camera-controls button.primary{background:linear-gradient(180deg,#3478ff,#2563eb);border-color:#4d8cff;box-shadow:0 0 0 2px rgba(37,99,235,.16)}.camera-controls .danger{background:#8f241c}.camera-controls input{width:110px;margin:0}.zoom-label{font-size:12px;color:#9aa5b5}.media-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}.media-row{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #252c37;border-radius:10px;background:#0c1015;cursor:pointer}.media-row img{width:72px;height:48px;object-fit:cover;border-radius:7px;background:#000}.media-row .meta{min-width:0;flex:1}.media-viewer{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:20px;z-index:1000}.media-viewer img{max-width:96vw;max-height:88vh;border-radius:12px}.media-viewer button{position:fixed;top:18px;right:18px;border:0;border-radius:10px;padding:10px 14px;background:#202733;color:#fff;font-weight:700}.section{margin-top:16px}@media(max-width:600px){.shell{padding:14px}.top{align-items:flex-start}.hero{padding:18px}.row{flex-wrap:wrap}}
+</style></head><body><main class="shell"><div class="top"><div><div class="brand">Beast User Portal</div><div id="identity" class="muted">Loadingâ€¦</div></div><button id="logout" class="btn ghost">Sign out</button></div><div id="root"></div></main><script>
+const root=document.querySelector('#root');let detailTimer=null;let rtcWs=null,rtcPc=null,rtcDevice=null;let cameraZoom=1;let cameraFacing='back';let rtcIntentionalClose=false,rtcReconnectTimer=null;let rtcRemoteSet=false,rtcPendingIce=[];let rtcSession=0;let rtcViewerSession='';let rtcHandshakeTimer=null;let rtcHandshakeAttempts=0;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,opts={}){const r=await fetch(path,{credentials:'same-origin',...opts});if(r.status===401){location.href='/';throw Error('unauthorized')}return r.json()}
+async function boot(){const s=await api('/api/auth/session');if(!s.authenticated){location.href='/';return}document.querySelector('#identity').textContent=(s.user.displayName||s.user.username)+' â€¢ '+s.client.name;await renderList()}
+async function renderList(){if(detailTimer){clearInterval(detailTimer);detailTimer=null}const session=await api('/api/auth/session');const j=await api(session.user.role==='platform_admin'?'/api/all-devices':'/api/devices');root.innerHTML='<section class="hero"><div class="muted small">BEAST CONTROL PANEL</div><h1 style="margin:8px 0 6px">Your devices</h1><div class="muted">Single canonical Beast panel — device control, camera, live streaming, snapshots, media, and APK management.</div><div style="margin-top:14px"><a class="btn" href="/api/debug-apk" style="display:inline-block;text-decoration:none">Download latest APK</a></div></section><div id="devices" class="grid"></div>';const el=document.querySelector('#devices');el.innerHTML=j.devices.length?j.devices.map(deviceCard).join(''):'<div class="card"><h3>No devices yet</h3><div class="muted">An administrator needs to enroll and assign a device to this client.</div></div>'}
+function deviceCard(d){return '<article class="card"><div class="row"><div><h3 style="margin:0 0 5px">'+esc(d.name)+'</h3><div class="muted small">'+esc(d.deviceId)+'</div></div><span class="status '+(d.online?'online':'')+'"><i class="dot"></i>'+(d.online?'Online':'Offline')+'</span></div><div class="grid" style="margin-top:16px;grid-template-columns:1fr 1fr"><div class="stat"><b>MODEL</b><strong>'+esc(d.metadata?.model||d.name)+'</strong></div><div class="stat"><b>NETWORK</b><strong>'+esc(d.metadata?.network||'Unknown')+'</strong></div></div><div style="margin-top:12px">'+(d.modules||[]).map(m=>'<span class="module">'+esc(m)+'</span>').join('')+'</div><button class="btn" style="width:100%;margin-top:16px" onclick="openDevice(\''+encodeURIComponent(d.deviceId)+'\')">Open device control center</button></article>'}
+async function openDevice(encoded){if(detailTimer){clearInterval(detailTimer);detailTimer=null}const id=decodeURIComponent(encoded),d=await api('/api/device/'+encoded);root.innerHTML='<div class="card"><button class="btn ghost" onclick="renderList()">â† Back to devices</button><div class="row" style="margin-top:16px"><div><h1 style="margin:0">'+esc(d.name)+'</h1><div class="muted small">'+esc(d.deviceId)+'</div></div><span id="onlinePill" class="status '+(d.online?'online':'')+'"><i class="dot"></i>'+(d.online?'Online':'Offline')+'</span></div></div><div class="grid section"><div class="stat"><b>MODEL</b><strong id="model">'+esc(d.metadata?.model||d.name)+'</strong><div class="muted">'+esc(d.metadata?.manufacturer||'')+'</div></div><div class="stat"><b>ANDROID</b><strong id="android">'+esc(d.metadata?.android||'Unknown')+'</strong><div class="muted">API '+esc(d.metadata?.sdk||'â€”')+'</div></div><div class="stat"><b>NETWORK</b><strong id="network">'+esc(d.metadata?.network||'Unknown')+'</strong><div id="validated" class="muted">'+(d.metadata?.networkValidated?'Internet validated':'Network state')+'</div></div><div class="stat"><b>BATTERY</b><strong id="battery">'+esc(d.metadata?.battery!=null?d.metadata.battery+'%':'Unknown')+'</strong><div class="muted">Latest report</div></div></div><div class="card section"><h2 style="margin-top:0">Features</h2><div class="muted">Only modules assigned to this device are shown here.</div><div class="card section" style="background:#0c1015"><div class="row"><div><h3 style="margin:0">Camera</h3><div id="permission" class="muted small">Checking Android permissionâ€¦</div></div><span id="cameraPill" class="status">Idle</span></div><div class="row" style="margin-top:14px"><select id="facing" style="flex:1;margin:0"><option value="back">Back camera</option><option value="front">Front camera</option></select><button id="start" class="btn" onclick="startCam(\''+encodeURIComponent(id)+'\')">Start camera</button><button id="stop" class="btn danger" onclick="stopCam(\''+encodeURIComponent(id)+'\')">Stop</button></div><div class="row" style="margin-top:10px"><button id="snapshot" class="btn ghost" onclick="takeSnapshot(\''+encodeURIComponent(id)+'\')">Take snapshot</button><button id="media" class="btn ghost" onclick="openMedia(\''+encodeURIComponent(id)+'\')">Media</button></div><div id="message" class="muted small" style="margin-top:12px"></div><div id="viewer" class="viewer"></div><div id="mediaPanel" class="card section" style="display:none;background:#0c1015"><div class="row"><h3 style="margin:0">Camera media</h3><button class="btn ghost" onclick="closeMedia()">Close</button></div><div id="mediaList" class="media-list"></div></div></div></div><div class="card section"><h3>Connection details</h3><div id="last" class="muted small"></div><div class="muted small">Agent '+esc(d.agentVersion||'â€”')+' â€¢ '+esc((d.modules||[]).join(', ')||'No modules')+'</div></div>';await refreshDevice(id);detailTimer=setInterval(()=>refreshDevice(id),3000)}
+async function refreshDevice(id){try{const d=await api('/api/device/'+encodeURIComponent(id)),s=d.camera;document.querySelector('#onlinePill').className='status '+(d.online?'online':'');document.querySelector('#onlinePill').innerHTML='<i class="dot"></i>'+(d.online?'Online':'Offline');document.querySelector('#model').textContent=d.metadata?.model||d.name;document.querySelector('#android').textContent=d.metadata?.android||'Unknown';document.querySelector('#network').textContent=d.metadata?.network||'Unknown';document.querySelector('#battery').textContent=d.metadata?.battery!=null?d.metadata.battery+'%':'Unknown';document.querySelector('#validated').textContent=d.metadata?.networkValidated?'Internet validated':'Network state';document.querySelector('#last').textContent='Last seen: '+(d.lastSeenMs?new Date(Number(d.lastSeenMs)).toLocaleString():'â€”');document.querySelector('#permission').textContent=s.permissionGranted?'Android camera permission: granted':'Android camera permission: not granted';document.querySelector('#cameraPill').textContent=s.active?'Live streaming':(s.lastError?'Error':(s.connected?'Ready':'Device offline'));document.querySelector('#start').disabled=!d.online||!s.permissionGranted;if(!s.active||!rtcDevice)document.querySelector('#message').textContent=!d.online?'Device is offline.':(s.lastError?('Camera error: '+s.lastError):(!s.permissionGranted?'Grant camera permission on the phone before requesting a session.':(d.metadata?.deviceOwner?'Managed device: camera can start without reopening Beast.':'Camera is ready. The first approved session may ask for one-time Beast consent; later approved sessions start without that prompt.')));if(s.active&&!rtcDevice)openWebRtc(id)}catch{}}
+async function openWebRtc(id){
+  if(rtcDevice===id&&rtcWs&&(rtcWs.readyState===0||rtcWs.readyState===1))return;
+  closeWebRtc();
+  rtcIntentionalClose=false;
+  rtcDevice=id;
+  rtcRemoteSet=false;rtcPendingIce=[];rtcSession++;
+  const session=rtcSession;
+  rtcViewerSession=crypto.randomUUID();
+  rtcHandshakeAttempts=0;
+  const proto=location.protocol==='https:'?'wss':'ws';
+  const ws=rtcWs=new WebSocket(proto+'://'+location.host+'/ws/camera/'+encodeURIComponent(id));
+  ws.onmessage=async ev=>{
+    try{
+      const m=JSON.parse(ev.data);
+      if(ws!==rtcWs||session!==rtcSession)return;
+      if(m.type==='camera_ready'){
+        if(m.viewerSession)rtcViewerSession=m.viewerSession;
+        beginRtcHandshake(ws,session);
+        return;
+      }
+      if(m.type==='camera_switched'){
+        cameraFacing=m.facing==='front'?'front':'back';
+        updateFacingButtons();
+        const x=document.querySelector('#message');if(x)x.textContent='Camera: '+cameraFacing;
+        return;
+      }
+      if(m.type==='signal'){
+        const s=m.signal;
+        if(s.viewerSession&&s.viewerSession!==rtcViewerSession)return;
+        if(s.type==='offer'){
+          try{rtcPc?.close()}catch{}
+          rtcRemoteSet=false;rtcPendingIce=[];
+          rtcPc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+          const pc=rtcPc;
+          pc.onicecandidate=e=>{if(e.candidate&&ws===rtcWs&&ws.readyState===1)ws.send(JSON.stringify({type:'ice',candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex}))};
+          pc.ontrack=e=>{
+            const v=document.querySelector('#viewer');if(!v)return;
+            v.innerHTML='<div class="camera-stage"><video id="cameraVideo" autoplay playsinline muted></video><div class="camera-controls"><button data-facing="back" onclick="switchCameraView(\'back\')">Back</button><button data-facing="front" onclick="switchCameraView(\'front\')">Front</button><button onclick="takeSnapshot(encodeURIComponent(rtcDevice))">Snapshot</button><button onclick="setZoom(1)">1Ã—</button><button onclick="setZoom(Math.min(3,cameraZoom+0.25))">ï¼‹</button><button onclick="setZoom(Math.max(1,cameraZoom-0.25))">âˆ’</button><span class="zoom-label" id="zoomValue">1Ã—</span><input type="range" min="1" max="3" step="0.05" value="1" oninput="setZoom(this.value)"><button onclick="fullscreenCamera()">Fullscreen</button></div></div>';
+            updateFacingButtons();
+            const video=document.querySelector('#cameraVideo');
+            video.srcObject=e.streams[0];
+            video.onloadedmetadata=()=>video.play().catch(()=>{});
+            video.play().catch(()=>{});
+          };
+          pc.onconnectionstatechange=()=>{
+            const state=pc.connectionState;
+            const m2=document.querySelector('#message');if(m2)m2.textContent='WebRTC: '+state;
+            if(state==='connected')clearRtcHandshake();
+            if((state==='failed'||state==='disconnected'||state==='closed')&&rtcDevice===id&&!rtcIntentionalClose)scheduleRtcRecovery(id);
+          };
+          await pc.setRemoteDescription(s);
+          clearRtcHandshake();
+          rtcRemoteSet=true;
+          for(const c of rtcPendingIce.splice(0)){try{await pc.addIceCandidate(c)}catch{}}
+          const answer=await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          if(ws===rtcWs&&ws.readyState===1)ws.send(JSON.stringify({type:'answer',sdp:answer.sdp,viewerSession:rtcViewerSession}));
+        }else if(s.type==='ice'){
+          const c={candidate:s.candidate,sdpMid:s.sdpMid,sdpMLineIndex:s.sdpMLineIndex};
+          if(rtcRemoteSet&&rtcPc){try{await rtcPc.addIceCandidate(c)}catch(e){console.warn('ICE candidate rejected',e)}}
+          else rtcPendingIce.push(c);
+        }
+      }
+      if(m.type==='error'){const x=document.querySelector('#message');if(x)x.textContent='WebRTC error: '+m.error}
+    }catch(e){console.error('WebRTC message error',e)}
+  };
+  ws.onclose=()=>{
+    if(ws!==rtcWs||rtcIntentionalClose)return;
+    clearRtcHandshake();
+    rtcWs=null;rtcPc?.close();rtcPc=null;rtcRemoteSet=false;rtcPendingIce=[];
+    scheduleWebRtcReconnect(id);
+  };
+  ws.onerror=()=>{const m=document.querySelector('#message');if(m)m.textContent='WebRTC signaling reconnectingâ€¦'};
+}
+function clearRtcHandshake(){if(rtcHandshakeTimer){clearTimeout(rtcHandshakeTimer);rtcHandshakeTimer=null}rtcHandshakeAttempts=0}
+function beginRtcHandshake(ws,session){
+  if(ws!==rtcWs||ws.readyState!==1||session!==rtcSession)return;
+  clearRtcHandshake();rtcHandshakeAttempts=0;
+  const attempt=()=>{
+    if(ws!==rtcWs||ws.readyState!==1||session!==rtcSession)return;
+    rtcHandshakeAttempts++;ws.send(JSON.stringify({type:'start',viewerSession:rtcViewerSession}));
+    if(rtcHandshakeAttempts<5)rtcHandshakeTimer=setTimeout(attempt,1400);
+  };attempt();
+}
+function scheduleRtcRecovery(id){
+  if(rtcIntentionalClose||rtcDevice!==id||rtcHandshakeTimer)return;
+  const ws=rtcWs,session=rtcSession;if(!ws||ws.readyState!==1)return;
+  rtcHandshakeTimer=setTimeout(()=>{rtcHandshakeTimer=null;beginRtcHandshake(ws,session)},900);
+}
+function scheduleWebRtcReconnect(id){
+  if(rtcIntentionalClose||rtcReconnectTimer||rtcDevice!==id)return;
+  rtcReconnectTimer=setTimeout(async()=>{
+    rtcReconnectTimer=null;
+    try{
+      const d=await api('/api/device/'+encodeURIComponent(id));
+      if(!d.online||!d.camera?.active){closeWebRtc();return}
+      openWebRtc(id);
+    }catch{}
+  },1200);
+}
+function closeWebRtc(){
+  rtcIntentionalClose=true;
+  clearRtcHandshake();rtcViewerSession='';
+  if(rtcReconnectTimer){clearTimeout(rtcReconnectTimer);rtcReconnectTimer=null}
+  const ws=rtcWs;rtcWs=null;
+  try{ws?.close()}catch{}
+  try{rtcPc?.close()}catch{}
+  rtcPc=null;rtcDevice=null;cameraZoom=1;
+}
+function setZoom(value){cameraZoom=Number(value)||1;const v=document.querySelector('#cameraVideo');if(v)v.style.transform='scale('+cameraZoom+')';const z=document.querySelector('#zoomValue');if(z)z.textContent=cameraZoom.toFixed(2).replace(/\.00$/,'')+'Ã—';const s=document.querySelector('.camera-controls input[type=range]');if(s)s.value=String(cameraZoom)}
+function updateFacingButtons(){
+  document.querySelectorAll('.camera-controls button[data-facing]').forEach(b=>{
+    b.classList.toggle('active',b.dataset.facing===cameraFacing);
+  });
+}
+function switchCameraView(facing){
+  if(!rtcWs||rtcWs.readyState!==1||!rtcDevice)return;
+  const target=facing==='front'?'front':'back';
+  rtcWs.send(JSON.stringify({type:'switch_camera',facing:target,viewerSession:rtcViewerSession}));
+  const m=document.querySelector('#message');if(m)m.textContent='Switching to '+target+' cameraâ€¦';
+}
+function fullscreenCamera(){const v=document.querySelector('.camera-stage');if(v?.requestFullscreen)v.requestFullscreen();}
+
+async function openMedia(encoded){
+  const panel=document.querySelector('#mediaPanel'),list=document.querySelector('#mediaList');
+  if(!panel||!list)return;
+  panel.style.display='block';list.innerHTML='<div class="muted small">Loading mediaâ€¦</div>';
+  try{
+    const r=await api('/api/device/'+encoded+'/camera/snapshots');
+    const rows=r.snapshots||[];
+    if(!rows.length){list.innerHTML='<div class="muted small">No saved snapshots yet.</div>';return}
+    list.innerHTML=rows.map(s=>{
+      const when=s.created_at||s.createdAt||s.createdAtMs;
+      const date=when?new Date(when).toLocaleString():'Saved snapshot';
+      const size=s.size_bytes?Math.round(s.size_bytes/1024)+' KB':'';
+      return '<div class="media-row" onclick="viewMedia(\''+encodeURIComponent(s.id)+'\')"><img src="/api/media/'+encodeURIComponent(s.id)+'" alt="Snapshot"><div class="meta"><div>'+esc(date)+'</div><div class="muted small">'+esc(size)+'</div></div></div>';
+    }).join('');
+  }catch(e){list.innerHTML='<div class="muted small">Unable to load camera media.</div>'}
+}
+function closeMedia(){const p=document.querySelector('#mediaPanel');if(p)p.style.display='none'}
+function viewMedia(id){
+  const old=document.querySelector('.media-viewer');old?.remove();
+  const el=document.createElement('div');el.className='media-viewer';
+  el.innerHTML='<button onclick="this.parentElement.remove()">Close</button><img src="/api/media/'+id+'" alt="Saved snapshot">';
+  el.onclick=e=>{if(e.target===el)el.remove()};
+  document.body.appendChild(el);
+}
+
+async function startCam(encoded){
+ const facing=document.querySelector('#facing')?.value||'back';
+ const r=await api('/api/device/'+encoded+'/camera/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({facing})});
+ if(!r.ok)alert(r.error==='device_not_connected'?'Device is offline.':r.error||'Camera request failed');
+ else {const id=decodeURIComponent(encoded);document.querySelector('#message').textContent=r.requires_user_confirmation?'Camera request sent â€¢ waiting for on-device confirmationâ€¦':'Camera start sent â€¢ managed device is starting the camera';openWebRtc(id);refreshDevice(id)}
+}
+async function takeSnapshot(encoded){
+ const b=document.querySelector('#snapshot');if(b)b.disabled=true;
+ const m=document.querySelector('#message');if(m)m.textContent='Saving snapshotâ€¦';
+ try{
+   const r=await api('/api/device/'+encoded+'/camera/snapshot',{method:'POST'});
+   if(!r.ok){if(m)m.textContent=r.error==='camera_not_streaming'?'Start the camera first.':(r.error||'Snapshot failed');return}
+   if(m)m.textContent='Snapshot saved.';
+   const panel=document.querySelector('#mediaPanel');
+   if(panel&&panel.style.display!=='none')await openMedia(encoded);
+ }finally{if(b)b.disabled=false}
+}
+async function stopCam(encoded){closeWebRtc();const r=await api('/api/device/'+encoded+'/camera/stop',{method:'POST'});if(!r.ok)alert(r.error||'Camera stop failed');else refreshDevice(decodeURIComponent(encoded))}
+document.querySelector('#logout').onclick=async()=>{await fetch('/api/auth/logout',{method:'POST'});location.href='/'};
+boot();
+</script></body></html>
