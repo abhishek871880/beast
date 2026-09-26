@@ -16,7 +16,7 @@ const def=protoLoader.loadSync(PROTO,{keepCase:false,longs:String,enums:String,d
 const pkg=grpc.loadPackageDefinition(def).beast.v1;
 
 const tenantData=JSON.parse(fs.readFileSync(TENANT_DATA,'utf8'));
-const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map(),cameraViewerSessions=new Map();
+const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map(),cameraViewerSessions=new Map(),cameraLifecycle=new Map();
 for(const d of devices.values())d.cameraWebRtcActive=false;
 const clients=new Map(tenantData.clients.map(c=>[c.clientId,c]));
 const users=new Map(tenantData.users.map(u=>[u.userId,u]));
@@ -134,8 +134,14 @@ function commandStream(call){
         try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc={...(d.cameraWebRtc||{}),mediaEnabled:!!p.enabled};d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);const viewerSession=cameraViewerSessions.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"media_state_ack",enabled:!!p.enabled,viewerSession}));}catch{}
       }
       if(m.event.type==="camera.webrtc.stopped"){
-        d.cameraWebRtcActive=false;delete d.cameraWebRtc;cameraViewerSessions.delete(id);d.lastSeenMs=Date.now();saveTenantData();
-        const ws=cameraSockets.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_stopped"}));
+        const life=cameraLifecycle.get(id);
+        if(life?.state==="preparing"){
+          console.log("CAMERA_STOP_STALE_IGNORED",id,life.generation);
+        }else{
+          cameraLifecycle.set(id,{state:"stopped",generation:life?.generation||0,updatedAt:Date.now()});
+          d.cameraWebRtcActive=false;delete d.cameraWebRtc;cameraViewerSessions.delete(id);d.lastSeenMs=Date.now();saveTenantData();
+          const ws=cameraSockets.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_stopped"}));
+        }
       }
       if(m.event.type==="camera.permission"&&m.event.payloadJson?.length){
         try{
@@ -215,7 +221,7 @@ function attachCameraWebSocket(server){
         cameraSockets.set(id,ws);
         const d=devices.get(id);
         ws.send(JSON.stringify({type:"ready",deviceId:id}));
-        if(d?.cameraWebRtcActive&&d.cameraWebRtc)ws.send(JSON.stringify({type:"camera_ready",details:d.cameraWebRtc}));
+        const life=cameraLifecycle.get(id);if(d?.cameraWebRtcActive&&d.cameraWebRtc&&life?.state==="active")ws.send(JSON.stringify({type:"camera_ready",details:d.cameraWebRtc}));
         ws.on("message",raw=>{
           try{
             const msg=JSON.parse(raw.toString());
@@ -342,7 +348,7 @@ function adminServer(){return http.createServer(async(req,res)=>{
   if(req.method==='POST'&&prepare){
     const id=decodeURIComponent(prepare[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});
     let body={};try{const raw=await readBody(req);if(raw)body=JSON.parse(raw)}catch{return json(res,400,{ok:false,error:'invalid_request'})}
-    const r=cameraModule.requestPrepare(id,body.facing);return json(res,r.ok?202:409,r);
+    const previous=cameraLifecycle.get(id);const generation=(previous?.generation||0)+1;cameraLifecycle.set(id,{state:"preparing",generation,updatedAt:Date.now()});const r=cameraModule.requestPrepare(id,body.facing);if(!r.ok)cameraLifecycle.set(id,{state:previous?.state||"stopped",generation,updatedAt:Date.now()});return json(res,r.ok?202:409,r);
   }
   const start=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/start$/);
   if(req.method==='POST'&&start){
@@ -375,7 +381,7 @@ function adminServer(){return http.createServer(async(req,res)=>{
   const snap=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/snapshot$/);
   if(req.method==='GET'&&snap){const id=decodeURIComponent(snap[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});const f=cameraFrames.get(id);if(!f)return json(res,404,{ok:false,error:'no_frame'});res.writeHead(200,{'content-type':'image/jpeg','cache-control':'no-store'});return res.end(f.jpeg);}
   const stop=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/stop$/);
-  if(req.method==='POST'&&stop){const id=decodeURIComponent(stop[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});const r=cameraModule.requestStop(id);return json(res,r.ok?202:409,r);}
+  if(req.method==='POST'&&stop){const id=decodeURIComponent(stop[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});const previous=cameraLifecycle.get(id);const generation=(previous?.generation||0)+1;cameraLifecycle.set(id,{state:"stopping",generation,updatedAt:Date.now()});const r=cameraModule.requestStop(id);if(!r.ok)cameraLifecycle.set(id,{state:previous?.state||"stopped",generation,updatedAt:Date.now()});return json(res,r.ok?202:409,r);}
   if(req.method==='GET'&&url.pathname.startsWith('/api/camera/')){
     const id=decodeURIComponent(url.pathname.split('/')[3]||'');if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});
     return json(res,200,cameraModule.info(id));
