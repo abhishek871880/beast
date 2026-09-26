@@ -127,10 +127,16 @@ class WebRtcCameraStreamer(
         val j=JSONObject(json)
         when(j.optString("type")){
             "start"->{
-                // Every viewer session gets a fresh PeerConnection. The camera
-                // capture stays alive, but the old browser peer is never reused.
-                resetPeerForViewer()
-                createOffer()
+                val session=j.optString("viewerSession","")
+                if(session.isNotEmpty() && session==activeViewerSession){
+                    createOffer()
+                }else{
+                    activeViewerSession=if(session.isEmpty()) null else session
+                    offerPending=false
+                    lastOfferSignal=null
+                    resetPeerForViewer()
+                    createOffer()
+                }
             }
             "answer"->peer?.setRemoteDescription(object:SdpObserverAdapter(){
                 override fun onSetSuccess(){offerPending=false;onState("remote_answer_set")}
