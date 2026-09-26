@@ -344,3 +344,13 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Latest APK on server: 21,285,600 bytes, built 2026-09-26 21:11:50. Download is exposed through the canonical panel after authentication.
 - Public root verified HTTP 200 and contains canonical panel, Media, WebRTC handshake, and APK download UI.
 - Do not claim camera reliability fixed until the phone is updated to the latest APK and the single canonical panel is tested.
+
+## Checkpoint 2026-09-27 00:50 +05:30 — Canonical camera panel source fixed
+- Root cause found: server was serving admin/index.html, but index.html was an older camera UI implementation missing viewerSession/bounded WebRTC handshake/Media implementation.
+- admin/canonical.html contained the newer WebRTC reliability + Media implementation.
+- Replaced admin/index.html with canonical.html; SHA-256 now C421DD8FD527BCFBDECFDB373A21F118D16B66DDFFBB42FBF88CE0EB75185852.
+- Restarted Beast Core on canonical 8789/50053.
+- Verified public ngrok panel HTTP 200 and that served HTML contains viewerSession, beginRtcHandshake, Media, switch_camera, crypto.randomUUID.
+- The Android agent was already producing cameraFrame traffic and WebRTC signaling, so the immediate mismatch was the stale browser panel, not absence of camera capture.
+- Do not claim WebRTC fully proven until user tests the newly served canonical panel.
+
