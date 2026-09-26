@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 14
-        versionName = "0.5.8-webrtc-session-toggle"
+        versionName = "0.5.9-camera-prewarm"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {
