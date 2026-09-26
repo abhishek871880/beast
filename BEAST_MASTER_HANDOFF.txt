@@ -806,3 +806,15 @@ The next Beast collaborator must read BEAST_CONTINUATION_PROMPT.md and BEAST_BAC
 - Suspected race from source inspection: navigation closes the viewer and asynchronously requests CAMERA_REQUEST_STOP, while a rapid return can open a new camera WebSocket and receive stale camera_ready from the still-active previous session before stop completion. The next patch will serialize/guard this transition.
 - Required invariant: preserve the working media-toggle architecture, gRPC control/signaling, WebRTC media, and 60-second lease. Do not change Android unless evidence requires it.
 
+### 2026-09-27 — Navigation/refresh race hardening (post-0.5.10 physical verification)
+- User physically verified the 0.5.10 media-toggle architecture is working, including the 60-second warm-session/inactivity lease.
+- Remaining observed glitch: while video is streaming, an immediate browser refresh or Back ? Camera return can fail to resume immediately; waiting briefly allows it to recover.
+- Root cause identified in the live source: navigation sent CAMERA_REQUEST_STOP asynchronously, while the returning Camera view could connect during the old session's stop transition and receive stale camera_ready/state before the previous lifecycle had settled.
+- Pre-change backups were created before source edits at admin/archive/pre-navigation-race-20260927-045607/ containing the exact prior admin/index.html, server/src/grpc-server.js, and server/src/camera-module.js.
+- Server hardening added a per-device in-memory camera lifecycle generation/state: preparing, active, stopping, stopped. New WebSocket connections only receive cached camera_ready when lifecycle state is active. A prepare request advances the generation before sending CAMERA_REQUEST_PREPARE. A stop request advances the generation before CAMERA_REQUEST_STOP. A camera.webrtc.stopped event arriving while a newer prepare is already queued is treated as a stale stop and does not tear down the new browser session.
+- Client hardening changed Camera feature entry to request preparation first and open the WebRTC signaling socket only after the prepare request has been accepted. This removes the stale-ready race on immediate return while preserving the existing WebRTC/media-toggle architecture.
+- No Android source or APK change was made for this race fix. The verified Android baseline remains 0.5.10-media-toggle.
+- Server syntax check passed; extracted Admin JavaScript syntax check passed. Canonical Beast runtime is again HTTP 8789 / gRPC 50053 with no server error output observed during restart.
+- This fix is not yet declared physically proven. Required validation: stream ON ? immediate refresh ? reopen Camera; stream ON ? immediate Back ? reopen Camera; repeat rapidly several times; also verify the existing 60-second OFF lease and media ON/OFF behavior remain unchanged.
+- Web lifecycle guidance used for the design: WebSocket connections should be explicitly closed/reconnected around page lifecycle transitions, with pagehide/pageshow handling for bfcache scenarios; beforeunload/unload are not reliable enough to be the sole mechanism.
+
