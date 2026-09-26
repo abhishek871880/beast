@@ -16,7 +16,7 @@ const def=protoLoader.loadSync(PROTO,{keepCase:false,longs:String,enums:String,d
 const pkg=grpc.loadPackageDefinition(def).beast.v1;
 
 const tenantData=JSON.parse(fs.readFileSync(TENANT_DATA,'utf8'));
-const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map();
+const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map(),cameraViewerSessions=new Map();
 for(const d of devices.values())d.cameraWebRtcActive=false;
 const clients=new Map(tenantData.clients.map(c=>[c.clientId,c]));
 const users=new Map(tenantData.users.map(u=>[u.userId,u]));
@@ -116,6 +116,8 @@ function commandStream(call){
         try{
           const ws=cameraSockets.get(id);
           const signal=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));
+          const viewerSession=cameraViewerSessions.get(id);
+          if(viewerSession) signal.viewerSession=viewerSession;
           if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"signal",signal}));
           d.cameraWebRtcActive=true;
           d.lastSeenMs=Date.now();
@@ -123,13 +125,13 @@ function commandStream(call){
         }catch(e){console.error("WEBRTC_SIGNAL_FORWARD_ERROR",id,e?.message||e);}
       }
       if(m.event.type==="camera.webrtc.ready"&&m.event.payloadJson?.length){
-        try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc=p;d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_ready",details:p}));}catch{}
+        try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc=p;d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);const viewerSession=cameraViewerSessions.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_ready",details:p,viewerSession}));}catch{}
       }
       if(m.event.type==="camera.webrtc.camera_switched"&&m.event.payloadJson?.length){
-        try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc={...(d.cameraWebRtc||{}),...p};d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_switched",facing:p.facing}));}catch{}
+        try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc={...(d.cameraWebRtc||{}),...p};d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);const viewerSession=cameraViewerSessions.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_switched",facing:p.facing,viewerSession}));}catch{}
       }
       if(m.event.type==="camera.webrtc.stopped"){
-        d.cameraWebRtcActive=false;delete d.cameraWebRtc;d.lastSeenMs=Date.now();saveTenantData();
+        d.cameraWebRtcActive=false;delete d.cameraWebRtc;cameraViewerSessions.delete(id);d.lastSeenMs=Date.now();saveTenantData();
         const ws=cameraSockets.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_stopped"}));
       }
       if(m.event.type==="camera.permission"&&m.event.payloadJson?.length){
@@ -205,23 +207,39 @@ function attachCameraWebSocket(server){
       const sess=sessionFrom(req),id=m&&decodeURIComponent(m[1]);
       if(!m||!sess||!allowedDevice(sess,id)){socket.destroy();return;}
       wss.handleUpgrade(req,socket,head,ws=>{
+        const previous=cameraSockets.get(id);
+        if(previous&&previous!==ws){try{previous.close(4000,"replaced")}catch{}}
         cameraSockets.set(id,ws);
         const d=devices.get(id);
         ws.send(JSON.stringify({type:"ready",deviceId:id}));
-        if(d?.cameraWebRtcActive&&d.cameraWebRtc)ws.send(JSON.stringify({type:"camera_ready",details:d.cameraWebRtc}));
+        if(d?.cameraWebRtcActive&&d.cameraWebRtc)ws.send(JSON.stringify({type:"camera_ready",details:d.cameraWebRtc,viewerSession:cameraViewerSessions.get(id)||null}));
         ws.on("message",raw=>{
           try{
             const msg=JSON.parse(raw.toString());
             if(["start","answer","ice","switch_camera"].includes(msg.type)){
+              if(msg.type==="start"){
+                const viewerSession=String(msg.viewerSession||crypto.randomUUID());
+                cameraViewerSessions.set(id,viewerSession);
+                msg.viewerSession=viewerSession;
+              }else{
+                const activeSession=cameraViewerSessions.get(id);
+                if(!activeSession||msg.viewerSession!==activeSession){
+                  ws.send(JSON.stringify({type:"error",error:"stale_viewer_session"}));return;
+                }
+              }
               const sent=sendCommand(id,"WEBRTC_SIGNAL",msg);
               if(!sent)ws.send(JSON.stringify({type:"error",error:"device_not_connected"}));
             }else if(msg.type==="stop"){
+              cameraViewerSessions.delete(id);
               sendCommand(id,"CAMERA_REQUEST_STOP",{requestedAt:Date.now()});
             }
           }catch(e){ws.send(JSON.stringify({type:"error",error:"invalid_signal"}));}
         });
         ws.on("close",()=>{
-          if(cameraSockets.get(id)===ws)cameraSockets.delete(id);
+          if(cameraSockets.get(id)===ws){
+            cameraSockets.delete(id);
+            cameraViewerSessions.delete(id);
+          }
           const d2=devices.get(id);if(d2){saveTenantData();}
         });
       });
@@ -232,7 +250,7 @@ function attachCameraWebSocket(server){
 function adminServer(){return http.createServer(async(req,res)=>{
   securityHeaders(res);const url=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(ADMIN));}
-  if(req.method==='GET'&&url.pathname==='/user.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(ROOT+'\\admin\\user.html'));}
+  if(req.method==='GET'&&url.pathname==='/user.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store, no-cache, must-revalidate','pragma':'no-cache'});return res.end(fs.readFileSync(ROOT+'\\admin\\user.html'));}
   if(req.method==='POST'&&url.pathname==='/api/auth/login'){
     try{const b=JSON.parse(await readBody(req));const u=verifyUser(String(b.username||''),b.password);
       if(!u)return json(res,401,{ok:false,error:'invalid_credentials'});setSession(res,req,u);
