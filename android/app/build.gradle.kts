@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.5.9-camera-prewarm"
+        versionCode = 15
+        versionName = "0.5.10-media-toggle"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {
