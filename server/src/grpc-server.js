@@ -130,6 +130,9 @@ function commandStream(call){
       if(m.event.type==="camera.webrtc.camera_switched"&&m.event.payloadJson?.length){
         try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc={...(d.cameraWebRtc||{}),...p};d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);const viewerSession=cameraViewerSessions.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_switched",facing:p.facing,viewerSession}));}catch{}
       }
+      if(m.event.type==="camera.webrtc.media_state"&&m.event.payloadJson?.length){
+        try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc={...(d.cameraWebRtc||{}),mediaEnabled:!!p.enabled};d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);const viewerSession=cameraViewerSessions.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"media_state_ack",enabled:!!p.enabled,viewerSession}));}catch{}
+      }
       if(m.event.type==="camera.webrtc.stopped"){
         d.cameraWebRtcActive=false;delete d.cameraWebRtc;cameraViewerSessions.delete(id);d.lastSeenMs=Date.now();saveTenantData();
         const ws=cameraSockets.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_stopped"}));
@@ -216,7 +219,7 @@ function attachCameraWebSocket(server){
         ws.on("message",raw=>{
           try{
             const msg=JSON.parse(raw.toString());
-            if(["start","answer","ice","switch_camera"].includes(msg.type)){
+            if(["start","answer","ice","switch_camera","media_state"].includes(msg.type)){
               if(msg.type==="start"){
                 const viewerSession=String(msg.viewerSession||crypto.randomUUID());
                 cameraViewerSessions.set(id,viewerSession);

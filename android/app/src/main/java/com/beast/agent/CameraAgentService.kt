@@ -249,6 +249,10 @@ class CameraAgentService: LifecycleService() {
                     val switched=state.substringAfter("camera_switched:")
                     client?.sendEvent("camera.webrtc.camera_switched","""{"facing":"$switched","width":1280,"height":720,"fps":30}""".toByteArray())
                 }
+                if(state=="media_on"||state=="media_off"){
+                    val enabled=state=="media_on"
+                    client?.sendEvent("camera.webrtc.media_state","""{"enabled":$enabled}""".toByteArray())
+                }
                 if(state.startsWith("error:")||state=="camera_disconnected"){
                     runningCamera=false
                     sendCameraError(IllegalStateException(state))
