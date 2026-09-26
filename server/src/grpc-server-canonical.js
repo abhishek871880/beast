@@ -249,7 +249,7 @@ function attachCameraWebSocket(server){
 }
 function adminServer(){return http.createServer(async(req,res)=>{
   securityHeaders(res);const url=new URL(req.url,'http://localhost');
-  if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store, no-cache, must-revalidate','pragma':'no-cache'});return res.end(fs.readFileSync(ROOT+'\\\\admin\\\\canonical.html'));}
+  if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store, no-cache, must-revalidate','pragma':'no-cache'});return res.end(fs.readFileSync(ROOT+'\\\\admin\\\\index.html'));}
   if(req.method==='GET'&&url.pathname==='/user.html'){res.writeHead(410,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});return res.end('This Beast panel is retired. Use the canonical Beast panel at /.');}
   if(req.method==='POST'&&url.pathname==='/api/auth/login'){
     try{const b=JSON.parse(await readBody(req));const u=verifyUser(String(b.username||''),b.password);
@@ -384,6 +384,7 @@ const adminHttp=adminServer();
 attachCameraWebSocket(adminHttp);
 adminHttp.listen(httpPort,httpHost,()=>console.log('BEAST_ADMIN_READY http://'+httpHost+':'+httpPort));
 export {grpcServer,devices,streams,cameraFrames,sendCommand};
+
 
 
 
