@@ -117,3 +117,42 @@ The monitoring/camera system must remain explicit and consent-based. Do not add 
 Do not assume the task is finished. Recover the exact state from files, Git, processes, logs, and handoff documents. Identify the last verified step and continue from there.
 
 END.
+
+## 2026-09-26 23:xx — WEBRTC RELIABILITY / PANEL UI CHECKPOINT
+
+Latest development work:
+- Investigated the repeated live-camera failure after the first successful WebRTC session.
+- Server WebRTC signaling now has explicit viewer-session tracking per device.
+- A new browser WebSocket replaces/ closes the previous viewer socket for the same device.
+- start creates/refreshes a viewer session; answer/ICE/switch messages are validated against the active viewer session.
+- Android WebRTC signals forwarded by the server are tagged with the current viewer session.
+- Server clears the viewer session when the camera stops or the viewer socket closes.
+- Admin panel now creates a viewer session and has a bounded WebRTC negotiation retry/ recovery loop instead of a single start attempt.
+- Browser clears the negotiation watchdog after remote SDP is accepted or the peer reaches connected.
+- WebRTC reconnect/recovery no longer blindly rebuilds the whole Beast camera module.
+- Admin /user.html is explicitly served with no-store/no-cache headers so the old cached portal cannot mask the current UI.
+- Current served panel was verified HTTP 200 and contains the Media control, WebRTC handshake logic, viewerSession logic, and tactile button styling.
+- Camera controls now have hover/pressed/active visual feedback and smoother transitions.
+- General panel buttons also have tactile pressed feedback.
+- BeastStart.ps1 was corrected so a server started by the startup script receives the canonical ADMIN_PORT=8789 and GRPC_ADDR=0.0.0.0:50053 environment instead of silently falling back to historical 8787/50051.
+- Current server syntax check passed.
+- Current admin JavaScript syntax check passed.
+- Current runtime is listening on 127.0.0.1:8789 and 0.0.0.0:50053.
+- Current Beast server error log is empty at this checkpoint.
+- No Android source change was required for this server/admin reliability pass, so the existing versionCode 11 / versionName 0.5.6-webrtc-reliable-camera APK remains the current Android artifact.
+- Final phone/browser WebRTC playback still requires real user-side interaction; do not claim the repeated live session is fixed until start -> stop -> start -> live has been exercised on the actual phone/panel.
+
+NEXT TEST:
+1. Hard-refresh/reopen the current panel URL.
+2. Confirm Media is visible.
+3. Start camera and confirm live video.
+4. Stop and wait for the camera status to leave Live streaming.
+5. Start again.
+6. Repeat start/stop at least 3 times.
+7. Test Back -> Front -> Back.
+8. Test Snapshot -> Media -> open full image.
+9. Verify pressed/active button feedback feels consistent.
+10. If any WebRTC attempt fails, inspect the current server logs and browser signaling state before changing Android capture code.
+
+CONTINUITY RULE:
+Update this checkpoint and the master/backup/new-chat documents after each significant debugging step. Verify Git/live-backup state before ending the session.
