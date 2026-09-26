@@ -7,7 +7,7 @@ const login=document.querySelector('#login'),app=document.querySelector('#app'),
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(path,opts={}){const r=await fetch(path,{credentials:'same-origin',...opts});if(r.status===401){showLogin();throw Error('unauthorized')}return r.json()}
 function showLogin(){login.classList.remove('hidden');app.classList.add('hidden')}
-function showApp(s){if(s.user.role!=='platform_admin'){location.href='/user.html';return}login.classList.add('hidden');app.classList.remove('hidden');document.querySelector('#identity').textContent=(s.user.displayName||s.user.username)+' â€¢ '+s.user.role+' â€¢ '+(s.client?.name||'');renderPlatform()}
+function showApp(s){login.classList.add('hidden');app.classList.remove('hidden');document.querySelector('#identity').textContent=(s.user.displayName||s.user.username)+' • '+s.user.role+' • '+(s.client?.name||'');if(s.user.role==='platform_admin')renderPlatform();else renderClient(s)}
 async function boot(){try{const s=await api('/api/auth/session');s.authenticated?showApp(s):showLogin()}catch{showLogin()}}
 document.querySelector('#loginForm').onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:username.value,password:password.value})});const j=await r.json();if(!r.ok){loginError.textContent='Invalid username or password';return}loginError.textContent='';username.value='';password.value='';showApp(j)};
 document.querySelector('#logout').onclick=async()=>{await fetch('/api/auth/logout',{method:'POST'});showLogin()};
@@ -94,9 +94,9 @@ async function refreshDeviceDetail(id){
     if(cp)cp.textContent=s.active?'Live streaming':(s.connected?'Ready':'Camera OFF');
     if(toggle){toggle.disabled=!d.online||!s.permissionGranted;toggle.className='switch '+(s.active?'on':'');toggle.innerHTML='<span class="thumb"></span>';toggle.setAttribute('aria-pressed',s.active?'true':'false');}const stateLabel=document.querySelector('#cameraStateLabel');if(stateLabel)stateLabel.textContent=s.active?'ON':'OFF';
     if(msg)msg.textContent=!d.online?'Device is offline. The agent must reconnect before commands can be sent.':(!s.permissionGranted?'Camera permission must be granted on the phone.':(s.active?'Live stream requested; waiting for WebRTC connection…':'Camera is OFF. Media remains available.'));
-    if(s.active&&viewer&&!rtcDevice)openWebRtc(id);
+    if(s.active&&viewer&&!rtcDevice&&cameraModuleOpen)openWebRtc(id);
     if(!s.active&&rtcDevice===id)closeWebRtc();
-    if(viewer&&!s.active){const p=document.querySelector('#cameraPlaceholder');if(p)p.innerHTML='<div><b>Camera is OFF</b><span>Turn the camera ON to start live streaming.</span></div>';}
+    if(viewer&&!s.active){const p=document.querySelector('#cameraPlaceholder');if(p)p.innerHTML='<div><b>Camera is OFF</b><span>Select the switch when you want live video.</span></div>';}
   }catch{}
 }
 async function openWebRtc(id){
@@ -136,7 +136,7 @@ function closeMedia(){const p=document.querySelector('#mediaPanel');if(p)p.style
 function card(id){return document.querySelector('#device-'+CSS.escape(id))}
 function updateCamera(id,s){const c=card(id);if(!c)return;const st=c.querySelector('.status'),v=c.querySelector('.viewer');if(s.active){st.textContent='Camera streaming â€¢ '+s.width+'Ã—'+s.height;v.innerHTML='<img src="/api/camera/'+encodeURIComponent(id)+'/live" alt="Live camera">'}else{st.textContent='Camera idle';v.innerHTML=''}}
 async function toggleCam(encoded){const id=decodeURIComponent(encoded);try{const s=(await api('/api/device/'+encoded)).camera||await api('/api/camera/'+encoded);if(s.active)return stopCam(encoded);return startCam(encoded)}catch(e){alert('Unable to read camera state')}}
-async function startCam(encoded){const id=decodeURIComponent(encoded);const r=await api('/api/device/'+encoded+'/camera/start',{method:'POST'});if(r.ok){const m=document.querySelector('#cameraMessage');if(m)m.textContent='Camera ON requested â€¢ waiting for phone confirmation'}else alert(r.error||'Camera request failed')}
+async function startCam(encoded){const id=decodeURIComponent(encoded);touchCameraActivity();const r=await api('/api/device/'+encoded+'/camera/start',{method:'POST'});if(r.ok){const t=document.querySelector('#cameraToggle');if(t){t.className='switch on';t.innerHTML='<span class="thumb"></span>'}const l=document.querySelector('#cameraStateLabel');if(l)l.textContent='ON';const m=document.querySelector('#cameraMessage');if(m)m.textContent='Connecting camera…'}else{await refreshDeviceDetail(id);alert(r.error||'Camera request failed')}}
 async function stopCam(encoded){const r=await api('/api/device/'+encoded+'/camera/stop',{method:'POST'});if(!r.ok){alert(r.error||'Camera stop failed');return}closeWebRtc();const p=document.querySelector('#cameraPlaceholder');if(p)p.innerHTML='<div><b>Stopping camera…</b><span>Live screen will remain ready.</span></div>';}
 /* No automatic full-page refresh. The admin view must remain stable while the user is scrolling or filling forms. */
 boot();
