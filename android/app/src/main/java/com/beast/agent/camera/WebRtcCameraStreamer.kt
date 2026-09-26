@@ -129,7 +129,7 @@ class WebRtcCameraStreamer(
             "start"->{
                 val session=j.optString("viewerSession","")
                 if(session.isNotEmpty() && session==activeViewerSession){
-                    if(offerPending) createOffer()
+                    if(offerPending) lastOfferSignal?.let { onSignal(it) }
                     return
                 }else{
                     activeViewerSession=if(session.isEmpty()) null else session
