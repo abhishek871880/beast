@@ -801,3 +801,13 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - The Android agent was already producing cameraFrame traffic and WebRTC signaling, so the immediate mismatch was the stale browser panel, not absence of camera capture.
 - Do not claim WebRTC fully proven until user tests the newly served canonical panel.
 
+
+## Checkpoint 2026-09-27 — Canonical panel and server ops cleanup
+- Root cause of User Portal confusion: admin/index.html had been replaced with admin/canonical.html, which is the user portal. This was corrected: admin/index.html is now the actual Beast Admin panel and contains the updated WebRTC reliability code and camera Media UI.
+- Old panel copies moved under admin/archive; user.html remains a deliberate retired-panel page and is not the canonical panel.
+- Cloudflare Quick Tunnel is disabled for Beast panel to eliminate URL/panel confusion. Current canonical public panel tunnel is ngrok HTTP -> 127.0.0.1:8789. gRPC remains ngrok TCP -> 50053.
+- Server operations reorganized under server/ops: start scripts, tunnel binaries/material, server/tunnel/test logs, active tools, and archived repair scripts.
+- server/ops/README.md documents the layout and restart procedure.
+- Verified public root currently returns title Beast Admin, contains Beast Control, viewerSession and Media/WebRTC code; /user.html returns the retired page.
+- Do not claim live WebRTC fully proven until the user tests the corrected Beast Admin panel.
+
