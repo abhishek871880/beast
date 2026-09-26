@@ -94,6 +94,7 @@ class CameraAgentService: LifecycleService() {
                     client=c
                     val disconnected=c.connectCommandStream({type,id,payload->
                         when(type){
+                            "CAMERA_REQUEST_PREPARE"->requestCamera(id,payload)
                             "CAMERA_REQUEST_START"->requestCamera(id,payload)
                             "CAMERA_REQUEST_STOP"->stopCamera(id)
                             "CAMERA_SNAPSHOT"->snapshot(id)
@@ -221,7 +222,13 @@ class CameraAgentService: LifecycleService() {
     }
 
     private fun startWebRtc(facing:String,commandId:String?=null){
-        webRtc?.stop();webRtc=null
+        if(webRtc!=null){
+            android.util.Log.i("BeastWebRTC","SESSION_ALREADY_PREPARED")
+            if(runningCamera){
+                commandId?.let{client?.sendCommandResult(it,true,"""{"captured":true,"camera":"webrtc","already_prepared":true}""".toByteArray())}
+            }
+            return
+        }
         try{startAgentForeground(true)}catch(t:Throwable){
             commandId?.let{client?.sendCommandResult(it,false,error="camera_foreground_failed:"+ (t.message ?: t.javaClass.simpleName))}
             return
