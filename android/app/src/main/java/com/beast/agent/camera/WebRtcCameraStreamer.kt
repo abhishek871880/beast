@@ -105,7 +105,7 @@ class WebRtcCameraStreamer(
         val t=track ?: return
         try{peer?.close();peer?.dispose()}catch(_:Throwable){}
         peer=createPeerConnection(f)
-        peer?.addTrack(t,listOf("BEAST_CAMERA_STREAM"))
+        sender=peer?.addTrack(t,listOf("BEAST_CAMERA_STREAM"))
         onState("viewer_peer_reset")
     }
 
@@ -155,7 +155,26 @@ class WebRtcCameraStreamer(
         }
     }
 
+    fun setMediaSending(enabled:Boolean):Boolean{
+        val t=track ?: return false
+        val s=sender ?: return false
+        if(mediaSending==enabled)return true
+        return try{
+            if(enabled){
+                t.setEnabled(true)
+                val ok=s.setTrack(t,false)
+                if(ok){mediaSending=true;onState("media_on")}else t.setEnabled(false)
+                ok
+            }else{
+                val ok=s.setTrack(null,false)
+                if(ok){t.setEnabled(false);mediaSending=false;onState("media_off")}
+                ok
+            }
+        }catch(t:Throwable){onState("media_state_error:"+(t.message ?: t.javaClass.simpleName));false}
+    }
+
     fun snapshot():Boolean{
+        if(!mediaSending)return false
         val v=latest.get() ?: return false
         onSnapshot(v.first,v.second,v.third)
         return true
@@ -204,7 +223,7 @@ class WebRtcCameraStreamer(
         track?.dispose();track=null
         source?.dispose();source=null
         surfaceHelper?.dispose();surfaceHelper=null
-        latest.set(null);started=false;activeViewerSession=null;offerPending=false;lastOfferSignal=null
+        latest.set(null);started=false;activeViewerSession=null;offerPending=false;lastOfferSignal=null;sender=null;mediaSending=true
     }
 }
 
