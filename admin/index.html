@@ -84,6 +84,7 @@ async function openWebRtc(id){
   const proto=location.protocol==='https:'?'wss':'ws';const ws=rtcWs=new WebSocket(proto+'://'+location.host+'/ws/camera/'+encodeURIComponent(id));
   ws.onmessage=async ev=>{try{const m=JSON.parse(ev.data);if(ws!==rtcWs||session!==rtcSession)return;
     if(m.type==='camera_ready'){beginRtcHandshake(ws,session);return;}
+    if(m.type==='camera_stopped'){closeWebRtc();const p=document.querySelector('#cameraPlaceholder');if(p)p.innerHTML='<div><b>Camera is OFF</b><span>Turn the camera ON to start live streaming.</span></div>';const x=document.querySelector('#cameraMessage');if(x)x.textContent='Camera is OFF. Media remains available.';return;}
     if(m.type==='camera_switched'){cameraFacing=m.facing==='front'?'front':'back';updateFacingButtons();const x=document.querySelector('#cameraMessage');if(x)x.textContent='Camera: '+cameraFacing;return;}
     if(m.type==='signal'){const sig=m.signal;if(sig.viewerSession&&sig.viewerSession!==rtcViewerSession)return;
       if(sig.type==='offer'){if(sig.sdp&&sig.sdp===rtcLastOfferSdp&&rtcPc)return;rtcLastOfferSdp=sig.sdp||'';try{rtcPc?.close()}catch{}rtcRemoteSet=false;rtcPendingIce=[];rtcPc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});const pc=rtcPc;
@@ -113,8 +114,9 @@ function viewMedia(id){const old=document.querySelector('.media-viewer');old?.re
 function closeMedia(){const p=document.querySelector('#mediaPanel');if(p)p.style.display='none'}
 function card(id){return document.querySelector('#device-'+CSS.escape(id))}
 function updateCamera(id,s){const c=card(id);if(!c)return;const st=c.querySelector('.status'),v=c.querySelector('.viewer');if(s.active){st.textContent='Camera streaming â€¢ '+s.width+'Ã—'+s.height;v.innerHTML='<img src="/api/camera/'+encodeURIComponent(id)+'/live" alt="Live camera">'}else{st.textContent='Camera idle';v.innerHTML=''}}
-async function startCam(encoded){const id=decodeURIComponent(encoded);const r=await api('/api/device/'+encoded+'/camera/start',{method:'POST'});if(r.ok){const c=card(id);if(c)c.querySelector('.status').textContent='Request sent â€¢ waiting for phone confirmation'}else alert(r.error||'Camera request failed')}
-async function stopCam(encoded){const r=await api('/api/device/'+encoded+'/camera/stop',{method:'POST'});if(!r.ok)alert(r.error||'Camera stop failed')}
+async function toggleCam(encoded){const id=decodeURIComponent(encoded);try{const s=(await api('/api/device/'+encoded)).camera||await api('/api/camera/'+encoded);if(s.active)return stopCam(encoded);return startCam(encoded)}catch(e){alert('Unable to read camera state')}}
+async function startCam(encoded){const id=decodeURIComponent(encoded);const r=await api('/api/device/'+encoded+'/camera/start',{method:'POST'});if(r.ok){const m=document.querySelector('#cameraMessage');if(m)m.textContent='Camera ON requested â€¢ waiting for phone confirmation'}else alert(r.error||'Camera request failed')}
+async function stopCam(encoded){const r=await api('/api/device/'+encoded+'/camera/stop',{method:'POST'});if(!r.ok){alert(r.error||'Camera stop failed');return}closeWebRtc();const p=document.querySelector('#cameraPlaceholder');if(p)p.innerHTML='<div><b>Stopping camera…</b><span>Live screen will remain ready.</span></div>';}
 /* No automatic full-page refresh. The admin view must remain stable while the user is scrolling or filling forms. */
 boot();
 </script></body></html>
