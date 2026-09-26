@@ -201,3 +201,11 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Verified public root currently returns title Beast Admin, contains Beast Control, viewerSession and Media/WebRTC code; /user.html returns the retired page.
 - Do not claim live WebRTC fully proven until the user tests the corrected Beast Admin panel.
 
+
+
+### 2026-09-27 WebRTC refresh bug checkpoint
+- Reproduced/diagnosed the remaining live-camera refresh failure.
+- Root cause: a newly opened admin WebSocket was receiving the previous viewerSession in camera_ready, and admin/index.html was overwriting its freshly generated viewer session with that stale session. Android intentionally ignores a repeated start for the same completed viewer session, so after browser refresh the phone camera remained active but no new offer/track negotiation occurred.
+- Fix applied: admin no longer adopts viewerSession from camera_ready; server no longer sends the previous viewerSession in camera_ready. Each new browser page now starts with a fresh viewerSession and forces a fresh Android peer/offer.
+- Server restarted after patch on HTTP 8789 / gRPC 50053. node --check server/src/grpc-server.js passed.
+- Android APK does not need rebuilding for this server/admin-only fix.
