@@ -125,7 +125,7 @@ function commandStream(call){
         }catch(e){console.error("WEBRTC_SIGNAL_FORWARD_ERROR",id,e?.message||e);}
       }
       if(m.event.type==="camera.webrtc.ready"&&m.event.payloadJson?.length){
-        try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc=p;d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);const viewerSession=cameraViewerSessions.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_ready",details:p,viewerSession}));}catch{}
+        try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));const life=cameraLifecycle.get(id);if(life?.state!=="stopping"){cameraLifecycle.set(id,{state:"active",generation:life?.generation||0,updatedAt:Date.now()});d.cameraWebRtc=p;d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);const viewerSession=cameraViewerSessions.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_ready",details:p,viewerSession}));}}catch{}
       }
       if(m.event.type==="camera.webrtc.camera_switched"&&m.event.payloadJson?.length){
         try{const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));d.cameraWebRtc={...(d.cameraWebRtc||{}),...p};d.cameraWebRtcActive=true;d.lastSeenMs=Date.now();saveTenantData();const ws=cameraSockets.get(id);const viewerSession=cameraViewerSessions.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_switched",facing:p.facing,viewerSession}));}catch{}
