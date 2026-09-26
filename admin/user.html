@@ -128,7 +128,7 @@ function updateFacingButtons(){
 function switchCameraView(facing){
   if(!rtcWs||rtcWs.readyState!==1||!rtcDevice)return;
   const target=facing==='front'?'front':'back';
-  rtcWs.send(JSON.stringify({type:'switch_camera',facing:target}));
+  rtcWs.send(JSON.stringify({type:'switch_camera',facing:target,viewerSession:rtcViewerSession}));
   const m=document.querySelector('#message');if(m)m.textContent='Switching to '+target+' camera…';
 }
 function fullscreenCamera(){const v=document.querySelector('.camera-stage');if(v?.requestFullscreen)v.requestFullscreen();}
