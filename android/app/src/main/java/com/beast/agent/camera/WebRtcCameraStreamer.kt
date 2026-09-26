@@ -30,6 +30,8 @@ class WebRtcCameraStreamer(
     private var activeViewerSession: String? = null
     private var offerPending = false
     private var lastOfferSignal: String? = null
+    private var sender: RtpSender? = null
+    private var mediaSending = true
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context)
@@ -68,7 +70,8 @@ class WebRtcCameraStreamer(
                     if(latest.get()==null || System.nanoTime()/1000000000L%2L==0L) frameToJpeg(frame)?.let{latest.set(it);onSnapshot(it.first,it.second,it.third)}
                 } catch(t:Throwable){Log.w("BeastWebRTC","frame_jpeg_failed",t)}
             })
-            peer!!.addTrack(track,listOf("BEAST_CAMERA_STREAM"))
+            sender = peer!!.addTrack(track,listOf("BEAST_CAMERA_STREAM"))
+            mediaSending = true
             onState("capturing")
         } catch(t:Throwable) {
             started=false
@@ -140,9 +143,14 @@ class WebRtcCameraStreamer(
                 }
             }
             "answer"->peer?.setRemoteDescription(object:SdpObserverAdapter(){
-                override fun onSetSuccess(){offerPending=false;onState("remote_answer_set")}
+                override fun onSetSuccess(){
+                    offerPending=false
+                    onState("remote_answer_set")
+                    if(j.has("mediaEnabled")) setMediaSending(j.optBoolean("mediaEnabled",true))
+                }
                 override fun onSetFailure(e:String){onState("answer_error:"+e)}
             },SessionDescription(SessionDescription.Type.ANSWER,j.optString("sdp")))
+            "media_state"->setMediaSending(j.optBoolean("enabled",true))
             "ice"->peer?.addIceCandidate(IceCandidate(j.optString("sdpMid"),j.optInt("sdpMLineIndex"),j.optString("candidate")))
         }
     }
