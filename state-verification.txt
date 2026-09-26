@@ -1,0 +1,17 @@
+2f1b379 Beast live backup 2026-09-26 22:32:00
+git-authoritative-check.txt
+--- STATUS ---
+--- LIVE BACKUP PROCESS ---
+
+
+ProcessId   : 21224
+CommandLine : powershell -Command "$git=\"C:\PROGRA~1\Git\cmd\git.exe\"; 
+              $root=\"C:\Users\MPEZ\.beast-workspace\chain\"; $o=@(); $o+=(& $git -C $root show --stat --oneline 
+              --name-only HEAD); $o+=\"--- STATUS ---\"; $o+=(& $git -C $root status --short); $o+=\"--- LIVE BACKUP 
+              PROCESS ---\"; $o+=(Get-CimInstance Win32_Process | Where-Object {$_.CommandLine -match 
+              \"BeastLiveBackup.ps1\"} | Select-Object ProcessId,CommandLine | Format-List | Out-String); $o | 
+              Set-Content \"$root\state-verification.txt\""
+
+
+
+
