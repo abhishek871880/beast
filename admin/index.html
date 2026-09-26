@@ -82,7 +82,7 @@ async function openWebRtc(id){
   closeWebRtc();rtcIntentionalClose=false;rtcDevice=id;rtcRemoteSet=false;rtcPendingIce=[];rtcLastOfferSdp='';rtcSession++;const session=rtcSession;rtcViewerSession=crypto.randomUUID();rtcHandshakeAttempts=0;
   const proto=location.protocol==='https:'?'wss':'ws';const ws=rtcWs=new WebSocket(proto+'://'+location.host+'/ws/camera/'+encodeURIComponent(id));
   ws.onmessage=async ev=>{try{const m=JSON.parse(ev.data);if(ws!==rtcWs||session!==rtcSession)return;
-    if(m.type==='camera_ready'){if(m.viewerSession)rtcViewerSession=m.viewerSession;beginRtcHandshake(ws,session);return;}
+    if(m.type==='camera_ready'){beginRtcHandshake(ws,session);return;}
     if(m.type==='camera_switched'){cameraFacing=m.facing==='front'?'front':'back';updateFacingButtons();const x=document.querySelector('#cameraMessage');if(x)x.textContent='Camera: '+cameraFacing;return;}
     if(m.type==='signal'){const sig=m.signal;if(sig.viewerSession&&sig.viewerSession!==rtcViewerSession)return;
       if(sig.type==='offer'){if(sig.sdp&&sig.sdp===rtcLastOfferSdp&&rtcPc)return;rtcLastOfferSdp=sig.sdp||'';try{rtcPc?.close()}catch{}rtcRemoteSet=false;rtcPendingIce=[];rtcPc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});const pc=rtcPc;

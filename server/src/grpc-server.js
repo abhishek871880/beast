@@ -212,7 +212,7 @@ function attachCameraWebSocket(server){
         cameraSockets.set(id,ws);
         const d=devices.get(id);
         ws.send(JSON.stringify({type:"ready",deviceId:id}));
-        if(d?.cameraWebRtcActive&&d.cameraWebRtc)ws.send(JSON.stringify({type:"camera_ready",details:d.cameraWebRtc,viewerSession:cameraViewerSessions.get(id)||null}));
+        if(d?.cameraWebRtcActive&&d.cameraWebRtc)ws.send(JSON.stringify({type:"camera_ready",details:d.cameraWebRtc}));
         ws.on("message",raw=>{
           try{
             const msg=JSON.parse(raw.toString());
