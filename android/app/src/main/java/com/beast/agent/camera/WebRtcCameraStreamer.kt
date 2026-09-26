@@ -27,6 +27,9 @@ class WebRtcCameraStreamer(
     private var surfaceHelper: SurfaceTextureHelper? = null
     private var started = false
     private var currentFront = facing.equals("front",true)
+    private var activeViewerSession: String? = null
+    private var offerPending = false
+    private var lastOfferSignal: String? = null
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context)
@@ -108,7 +111,12 @@ class WebRtcCameraStreamer(
         p.createOffer(object:SdpObserverAdapter(){
             override fun onCreateSuccess(d:SessionDescription){
                 p.setLocalDescription(object:SdpObserverAdapter(){
-                    override fun onSetSuccess(){onSignal(JSONObject().put("type","offer").put("sdp",d.description).toString())}
+                    override fun onSetSuccess(){
+                        val signal=JSONObject().put("type","offer").put("sdp",d.description).toString()
+                        lastOfferSignal=signal
+                        offerPending=true
+                        onSignal(signal)
+                    }
                     override fun onSetFailure(e:String){onState("local_sdp_error:"+e)}
                 },d)
             }
@@ -125,7 +133,7 @@ class WebRtcCameraStreamer(
                 createOffer()
             }
             "answer"->peer?.setRemoteDescription(object:SdpObserverAdapter(){
-                override fun onSetSuccess(){onState("remote_answer_set")}
+                override fun onSetSuccess(){offerPending=false;onState("remote_answer_set")}
                 override fun onSetFailure(e:String){onState("answer_error:"+e)}
             },SessionDescription(SessionDescription.Type.ANSWER,j.optString("sdp")))
             "ice"->peer?.addIceCandidate(IceCandidate(j.optString("sdpMid"),j.optInt("sdpMLineIndex"),j.optString("candidate")))
@@ -181,7 +189,7 @@ class WebRtcCameraStreamer(
         track?.dispose();track=null
         source?.dispose();source=null
         surfaceHelper?.dispose();surfaceHelper=null
-        latest.set(null);started=false
+        latest.set(null);started=false;activeViewerSession=null;offerPending=false;lastOfferSignal=null
     }
 }
 
