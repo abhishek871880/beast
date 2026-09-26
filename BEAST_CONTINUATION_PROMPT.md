@@ -887,3 +887,11 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Admin JavaScript and server syntax checks passed. Server restarted on canonical ports 8789/50053 and served page was verified to contain cameraMediaEnabled, media-state signaling and stats code.
 - Android APK source/build remains versionCode 15 / versionName 0.5.10-media-toggle. No Android source change was needed for this browser-side decoupling pass; existing APK already contains the Android sender-control implementation.
 - Next physical validation must verify: open Camera with switch OFF -> camera session becomes WARM without transmitted media; stats should remain ~0 RX; ON -> stats rise and live video appears; OFF -> stats drop to ~0 while session remains connected; ON again -> stats resume without a new camera session; rapid toggles; 60-second idle -> actual session stops.
+
+### 2026-09-27 — Pre-navigation-race hardening baseline
+- User physically verified 0.5.10 media-toggle behavior is working, including the 60-second session lease.
+- Reported remaining glitch: while live video is streaming, browser refresh or immediate Back ? Camera return can fail to resume immediately; waiting a little longer makes it recover.
+- Baseline before modification: Git clean at a51d3b5; APK 0.5.10-media-toggle remains the verified Android baseline.
+- Suspected race from source inspection: navigation closes the viewer and asynchronously requests CAMERA_REQUEST_STOP, while a rapid return can open a new camera WebSocket and receive stale camera_ready from the still-active previous session before stop completion. The next patch will serialize/guard this transition.
+- Required invariant: preserve the working media-toggle architecture, gRPC control/signaling, WebRTC media, and 60-second lease. Do not change Android unless evidence requires it.
+

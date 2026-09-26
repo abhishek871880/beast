@@ -798,3 +798,11 @@ The next Beast collaborator must read BEAST_CONTINUATION_PROMPT.md and BEAST_BAC
 - Git live backup was pushed successfully after this change. The backup log records the successful push at 2026-09-27T03:45:57.
 - Physical repeated ON/OFF latency testing with APK 0.5.9 is still required. Do not declare the latency problem solved until the user tests: Camera open → wait ready → ON → OFF → ON repeatedly, including rapid toggles.
 - Next optimization only if needed: use WebRTC connection/track state as the UI readiness signal and, if measured latency remains high, keep the Android capture pipeline warm while muting the video track rather than recreating the camera. Do not redesign the working session architecture without measured evidence.
+
+### 2026-09-27 � Pre-navigation-race hardening baseline
+- User physically verified 0.5.10 media-toggle behavior is working, including the 60-second session lease.
+- Reported remaining glitch: while live video is streaming, browser refresh or immediate Back ? Camera return can fail to resume immediately; waiting a little longer makes it recover.
+- Baseline before modification: Git clean at a51d3b5; APK 0.5.10-media-toggle remains the verified Android baseline.
+- Suspected race from source inspection: navigation closes the viewer and asynchronously requests CAMERA_REQUEST_STOP, while a rapid return can open a new camera WebSocket and receive stale camera_ready from the still-active previous session before stop completion. The next patch will serialize/guard this transition.
+- Required invariant: preserve the working media-toggle architecture, gRPC control/signaling, WebRTC media, and 60-second lease. Do not change Android unless evidence requires it.
+
