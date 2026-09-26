@@ -335,6 +335,12 @@ function adminServer(){return http.createServer(async(req,res)=>{
     let closed=false,last=0;req.on('close',()=>{closed=true});
     const tick=()=>{if(closed)return;const f=cameraFrames.get(id);if(f&&f.receivedAt!==last){last=f.receivedAt;res.write('--frame\r\nContent-Type: image/jpeg\r\nContent-Length: '+f.jpeg.length+'\r\n\r\n');res.write(f.jpeg);res.write('\r\n');}setTimeout(tick,80);};return tick();
   }
+  const prepare=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/prepare$/);
+  if(req.method==='POST'&&prepare){
+    const id=decodeURIComponent(prepare[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});
+    let body={};try{const raw=await readBody(req);if(raw)body=JSON.parse(raw)}catch{return json(res,400,{ok:false,error:'invalid_request'})}
+    const r=cameraModule.requestPrepare(id,body.facing);return json(res,r.ok?202:409,r);
+  }
   const start=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/start$/);
   if(req.method==='POST'&&start){
     const id=decodeURIComponent(start[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});

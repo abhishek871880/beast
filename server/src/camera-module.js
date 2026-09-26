@@ -27,13 +27,17 @@ export class CameraModule {
     };
   }
 
-  requestStart(deviceId,facing="back"){
+  requestPrepare(deviceId,facing="back"){
     if(!this.devices.has(deviceId)) return {ok:false,error:'device_not_found'};
     const safeFacing=facing==="front"?"front":"back";
-    const commandId=this.sendCommand(deviceId,'CAMERA_REQUEST_START',{requestedAt:Date.now(),facing:safeFacing});
+    const commandId=this.sendCommand(deviceId,'CAMERA_REQUEST_PREPARE',{requestedAt:Date.now(),facing:safeFacing});
     if(!commandId) return {ok:false,error:'device_not_connected'};
     const managed=this.devices.get(deviceId)?.metadata?.deviceOwner===true;
     return {ok:true,commandId,requires_user_confirmation:!managed};
+  }
+
+  requestStart(deviceId,facing="back"){
+    return this.requestPrepare(deviceId,facing);
   }
 
   requestStop(deviceId){
