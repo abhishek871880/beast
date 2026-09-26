@@ -110,3 +110,9 @@ Do not create another HTTP panel tunnel or another server port. Do not copy the 
 - Debug APK: Desktop\\Beast-camera-media-toggle-0.5.10-debug.apk.
 - Build completed successfully after the media-toggle changes; server restarted and syntax checks passed.
 - Next physical test: Camera feature -> wait WARM -> ON -> verify live -> OFF -> verify video stops and Android media_state=off -> ON -> verify instant resume -> repeat rapidly -> leave OFF for 60s and verify actual session stop.
+
+
+### Final hardening after review
+- Important correction: the Android WebRTC VideoSink also produced JPEG compatibility frames over gRPC; OFF now gates that path with the same mediaSending state, so OFF stops both RTP media and periodic JPEG frame transmission while the WebRTC/camera session remains warm.
+- mediaSending is volatile because capture/sink and signaling callbacks run on different WebRTC threads.
+- Final debug build remains versionCode 15 / 0.5.10-media-toggle; APK rebuilt successfully at 2026-09-27 04:07.
