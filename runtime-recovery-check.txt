@@ -1,0 +1,14 @@
+GIT
+INFO: Could not find files for the given pattern(s).
+STATUS
+LOG
+HEAD
+REMOTE
+APK
+
+FullName                                                                                 Length LastWriteTime      
+--------                                                                                 ------ -------------      
+C:\Users\MPEZ\.beast-workspace\chain\android\app\build\outputs\apk\debug\app-debug.apk 21285600 26-09-2026 21:11:50
+
+
+
