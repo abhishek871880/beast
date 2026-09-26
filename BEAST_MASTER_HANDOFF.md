@@ -766,3 +766,14 @@ NEXT TEST:
 
 CONTINUITY RULE:
 Update this checkpoint and the master/backup/new-chat documents after each significant debugging step. Verify Git/live-backup state before ending the session.
+
+
+## 2026-09-26 — Canonical panel/tunnel checkpoint
+- Canonical public Beast Quick Tunnel remains: https://ebook-liz-sheffield-viewers.trycloudflare.com
+- Canonical user camera panel is /user.html; root / is the platform-admin Beast Control panel by design.
+- Verified live /user.html returns HTTP 200 and contains Media UI, WebRTC handshake/recovery, and viewer-session logic.
+- Old field-viewers.trycloudflare.com was tested and no longer resolves.
+- BeastStart.ps1 was hardened to keep exactly one canonical Cloudflare tunnel and clean stale cloudflared processes before starting a replacement.
+- Current local Beast runtime remains Admin 8789 / gRPC 50053.
+- Do not claim the camera/WebRTC reliability issue is fixed until the current /user.html is tested from the real phone/browser.
+- Next real-device test: open canonical /user.html, verify Media is visible, then test Start -> live video -> Stop -> Start repeatedly, Back/Front switching, Snapshot -> Media, and tactile controls.
