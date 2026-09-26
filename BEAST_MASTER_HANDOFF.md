@@ -777,3 +777,17 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Current local Beast runtime remains Admin 8789 / gRPC 50053.
 - Do not claim the camera/WebRTC reliability issue is fixed until the current /user.html is tested from the real phone/browser.
 - Next real-device test: open canonical /user.html, verify Media is visible, then test Start -> live video -> Stop -> Start repeatedly, Back/Front switching, Snapshot -> Media, and tactile controls.
+
+
+## 2026-09-27 — SINGLE CANONICAL PANEL
+- Beast testing is now standardized to ONE public URL only: https://ebook-liz-sheffield-viewers.trycloudflare.com/
+- Root `/` now serves the canonical combined Beast Control Panel based on the latest camera/user UI.
+- The canonical panel includes device control, camera, WebRTC live viewer, snapshot, Media, camera controls, and Download latest APK.
+- Platform-admin sessions are supported directly by the canonical panel; no separate user panel is needed for testing.
+- `/user.html` is retired and returns HTTP 410. Do not use it.
+- Old `field-viewers.trycloudflare.com` tunnel was verified dead.
+- Old admin index is no longer served at `/`; root is the only public panel route for testing.
+- Canonical server runtime is `server/src/grpc-server-canonical.js`, Admin 8789, gRPC 50053. BeastStart.ps1 now launches the canonical server.
+- Latest APK on server: 21,285,600 bytes, built 2026-09-26 21:11:50. Download is exposed through the canonical panel after authentication.
+- Public root verified HTTP 200 and contains canonical panel, Media, WebRTC handshake, and APK download UI.
+- Do not claim camera reliability fixed until the phone is updated to the latest APK and the single canonical panel is tested.
