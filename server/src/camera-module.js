@@ -55,7 +55,7 @@ export class CameraModule {
 }
 
 export function cameraCommandType(type){
-  return ['CAMERA_REQUEST_START','CAMERA_REQUEST_STOP','CAMERA_SNAPSHOT','CAMERA_STATUS'].includes(type);
+  return ['CAMERA_REQUEST_PREPARE','CAMERA_REQUEST_START','CAMERA_REQUEST_STOP','CAMERA_SNAPSHOT','CAMERA_STATUS'].includes(type);
 }
 export function cameraCommandPayload(type,payload={}) {
   return {module:'camera',type,payload};
