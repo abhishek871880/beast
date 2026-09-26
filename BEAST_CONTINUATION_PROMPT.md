@@ -907,3 +907,12 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - This fix is not yet declared physically proven. Required validation: stream ON ? immediate refresh ? reopen Camera; stream ON ? immediate Back ? reopen Camera; repeat rapidly several times; also verify the existing 60-second OFF lease and media ON/OFF behavior remain unchanged.
 - Web lifecycle guidance used for the design: WebSocket connections should be explicitly closed/reconnected around page lifecycle transitions, with pagehide/pageshow handling for bfcache scenarios; beforeunload/unload are not reliable enough to be the sole mechanism.
 
+
+CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
+- User clarified the required behavior: after 60 seconds with no interaction, the real Android camera must stop and the phone camera privacy indicator must turn off, even if the admin live-view toggle is ON.
+- Root cause verified in admin/index.html: touchCameraActivity() only armed the 60s timer while cameraUiOn was false, and setCameraUi(true) cleared that timer. Therefore live streaming could run indefinitely.
+- Corrected only the existing inactivity timer semantics: timer remains armed while cameraSessionWanted is true in both ON and OFF UI states; setCameraUi(true) no longer clears it; timer expiry disables media/UI, closes viewer, and sends the existing authenticated camera/stop command.
+- No Android, WebRTC negotiation, server lifecycle, or media-toggle architecture changes were made for this fix.
+- Pre-change archive: admin/archive/pre-60s-stop-fix-20260927-051142/ (plus Git history used to restore the accidental intermediate edit before applying the final minimal patch).
+- Validation: admin JavaScript node --check PASS; canonical runtime ports 8789 and 50053 listening; Git working tree clean after live backup.
+- Physical validation still required: start Camera, do not touch any camera controls for 60 seconds, confirm video ends AND phone camera indicator disappears; then reopen Camera and repeat once. Also retest immediate refresh/Back -> Camera race.
