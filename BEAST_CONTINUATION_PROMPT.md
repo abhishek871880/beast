@@ -671,3 +671,32 @@ The next development task should begin by inspecting the current Beast source/ru
 ## 31. NEW-CHAT RULE
 
 If this prompt is supplied to another ChatGPT session, it should immediately treat this document as the continuation context, inspect the actual remote PC/workspace when computer tools are available, verify GitHub/source state, and continue from the latest files. It should not ask the user to re-explain Beast or resend files that are already present.
+
+## 2026-09-26 CONTINUITY CHECKPOINT — BACKUP CHAT HANDOFF
+
+The user now has a separate backup ChatGPT conversation for Beast continuity. This workspace remains the authoritative source of truth.
+
+Before ending any Beast work session:
+1. Save the actual code/config changes in the workspace.
+2. Update BEAST_CONTINUATION_PROMPT.md with the latest verified state and exact stopping point.
+3. Update BEAST_MASTER_HANDOFF.md with significant progress, tests, unresolved issues, and next action.
+4. Update BEAST_BACKUP_RECOVERY.md when backup/build/recovery infrastructure changes.
+5. Confirm the automatic Git backup has committed/pushed the latest source and documentation.
+6. Do not claim the backup is current until Git status/history/remote state or the backup log provides evidence.
+
+If another ChatGPT session takes over, it should read the latest versions of these documents and inspect the workspace/Git state before doing work. It must continue from the actual stopping point rather than restarting Beast.
+
+Current known development checkpoint:
+- Beast architecture remains Admin Panel -> Core Server -> Android Agent -> Core Server -> Admin Panel.
+- Camera remains a Beast module, not the whole project.
+- gRPC remains the control/signaling transport; WebRTC carries live camera media.
+- Android versionCode 11 / versionName 0.5.6-webrtc-reliable-camera is the documented current Android source state.
+- Canonical Android endpoint is 0.tcp.in.ngrok.io:28682 -> local gRPC 50053.
+- Current known WebRTC investigation endpoint is final browser/panel visual playback verification; do not rebuild camera capture blindly.
+- Private GitHub repository is abhishek871880/beast on main.
+- Automatic live source/documentation backup is configured through BeastLiveBackup.ps1 and the Windows Startup launcher.
+- Build artifacts, APKs, logs, databases/media, credentials/tokens, and keystores remain excluded from normal Git source backup.
+
+Resume command for a future ChatGPT:
+"Continue Beast from the latest state. Read the continuation and handoff files, inspect Git/runtime, and tell me exactly where the previous session stopped before changing anything."
+
