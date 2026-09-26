@@ -1,4 +1,4 @@
-$root='C:\Users\MPEZ\.beast-workspace\chain'
+﻿$root='C:\Users\MPEZ\.beast-workspace\chain'
 $server=Join-Path $root 'server'
 $cloudflared=Join-Path $root 'cloudflared.exe'
 $cfdir='C:\Users\MPEZ\.cloudflared'
@@ -35,3 +35,4 @@ if(Get-Process ngrok -ErrorAction SilentlyContinue){
   Log 'No ngrok gRPC tunnel detected; canonical 28682 endpoint must be started/reserved before remote Android use'
 }
 Log 'Beast startup check complete'
+
