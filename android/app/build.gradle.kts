@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.5.6-webrtc-reliable-camera"
+        versionCode = 13
+        versionName = "0.5.8-webrtc-session-toggle"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {
