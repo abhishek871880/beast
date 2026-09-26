@@ -372,3 +372,10 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Fix applied: admin no longer adopts viewerSession from camera_ready; server no longer sends the previous viewerSession in camera_ready. Each new browser page now starts with a fresh viewerSession and forces a fresh Android peer/offer.
 - Server restarted after patch on HTTP 8789 / gRPC 50053. node --check server/src/grpc-server.js passed.
 - Android APK does not need rebuilding for this server/admin-only fix.
+
+
+### 2026-09-27 WebRTC session/on-off investigation checkpoint
+- User reports the refresh/session patch is still failing: first live session works, second activation does not. This means viewer-session handling is still not robust across camera OFF/ON cycles and must be treated as a state-machine problem rather than a retry-only problem.
+- New requested UX/architecture direction: camera module should have an explicit persistent ON/OFF control; the live-screen container must remain visible at all times even when streaming is inactive/reconnecting; Media must remain available independently of live streaming state.
+- Next debugging priority: trace one complete OFF -> ON -> OFF -> ON sequence across Admin WebSocket, server cameraViewerSessions, gRPC WEBRTC_SIGNAL, Android WebRtcCameraStreamer lifecycle, and camera.webrtc.ready/stopped events. Do not declare the fix complete until repeated ON/OFF cycles work.
+- Important: preserve gRPC as the Beast control/signaling transport and WebRTC as media transport. Do not revert to JPEG-over-gRPC as the primary live stream.
