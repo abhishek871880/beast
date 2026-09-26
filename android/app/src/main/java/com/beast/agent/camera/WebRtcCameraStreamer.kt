@@ -31,7 +31,7 @@ class WebRtcCameraStreamer(
     private var offerPending = false
     private var lastOfferSignal: String? = null
     private var sender: RtpSender? = null
-    private var mediaSending = true
+    @Volatile private var mediaSending = true
 
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context)
@@ -67,7 +67,7 @@ class WebRtcCameraStreamer(
             track!!.setEnabled(true)
             track!!.addSink(VideoSink { frame ->
                 try {
-                    if(latest.get()==null || System.nanoTime()/1000000000L%2L==0L) frameToJpeg(frame)?.let{latest.set(it);onSnapshot(it.first,it.second,it.third)}
+                    if(mediaSending && (latest.get()==null || System.nanoTime()/1000000000L%2L==0L)) frameToJpeg(frame)?.let{latest.set(it);onSnapshot(it.first,it.second,it.third)}
                 } catch(t:Throwable){Log.w("BeastWebRTC","frame_jpeg_failed",t)}
             })
             sender = peer!!.addTrack(track,listOf("BEAST_CAMERA_STREAM"))
