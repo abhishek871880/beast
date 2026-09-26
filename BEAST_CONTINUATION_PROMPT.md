@@ -636,3 +636,38 @@ Always distinguish:
 - phone-side behavior verified.
 
 END OF CONTINUATION PROMPT.
+
+## 28. GITHUB BACKUP — VERIFIED 2026-09-26
+
+The Beast source repository is now backed up in a private GitHub repository:
+- Account: abhishek871880
+- Repository: https://github.com/abhishek871880/beast
+- Visibility: private
+- Default branch: main
+- Initial backup commit: 307f626
+- Local remote: origin -> https://github.com/abhishek871880/beast.git
+
+GitHub CLI authentication was verified on the Windows development PC with active account abhishek871880 and repo scope.
+
+## 29. LIVE AUTOMATIC BACKUP
+
+The workspace now has:
+- BeastLiveBackup.ps1
+- A Windows Startup entry: %APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\BeastLiveBackup.vbs
+- The watcher starts at user logon and remains running.
+- It checks the workspace every 30 seconds.
+- When source/documentation changes are detected, it waits briefly, stages, commits, and pushes to origin/main.
+- Build outputs/APKs/logs/secrets remain excluded by .gitignore.
+- Verified live push log entry: "Live backup pushed successfully" at 2026-09-26T22:18:35.
+
+If a new session changes source, allow the watcher to push it automatically. For critical work, also manually verify git status and remote HEAD before claiming backup completion.
+
+## 30. CURRENT HANDOFF POINT
+
+The project is NOT being restarted. Continue from the actual workspace state.
+The last completed infrastructure task was private GitHub backup plus automatic live source backup.
+The next development task should begin by inspecting the current Beast source/runtime and identifying any unresolved camera/WebRTC issue rather than rebuilding the architecture.
+
+## 31. NEW-CHAT RULE
+
+If this prompt is supplied to another ChatGPT session, it should immediately treat this document as the continuation context, inspect the actual remote PC/workspace when computer tools are available, verify GitHub/source state, and continue from the latest files. It should not ask the user to re-explain Beast or resend files that are already present.
