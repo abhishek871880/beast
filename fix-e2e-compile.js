@@ -1,0 +1,12 @@
+const fs=require('fs');
+const p1=process.argv[2],p2=process.argv[3];
+let s=fs.readFileSync(p1,'utf8');
+const old='text="Model   ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid  ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\nNetwork  ${networkLabel()}"';
+const nl=String.fromCharCode(10);
+const broken='text="Model   ${Build.MANUFACTURER} ${Build.MODEL}'+nl+'Android  ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})'+nl+'Network  ${networkLabel()}"';
+s=s.replace(broken,'text="Model   ${Build.MANUFACTURER} ${Build.MODEL}\\nAndroid  ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\\nNetwork  ${networkLabel()}"');
+fs.writeFileSync(p1,s);
+let c=fs.readFileSync(p2,'utf8');
+if(!c.includes('const val ACTION_TEST_CAMERA=')) c=c.replace('const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"','const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"'+nl+'        const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"');
+fs.writeFileSync(p2,c);
+console.log('E2E_COMPILE_FIXED');

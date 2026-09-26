@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');s=s.replace('putString("server_host","10.0.2.2").putInt("server_port",50051)','putString("server_host","0.tcp.in.ngrok.io").putInt("server_port",18654)');fs.writeFileSync(p,s);console.log('PUBLIC_ENDPOINT_TEST');

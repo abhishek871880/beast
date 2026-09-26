@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');const a=s.indexOf('    if(m.cameraFrame){');const b=s.indexOf("  call.on('end'",a);if(a<0||b<0)throw new Error('bounds');let x=s.slice(a,b).replaceAll('\\\\n','\\n');s=s.slice(0,a)+x+s.slice(b);fs.writeFileSync(p,s);console.log('FRAME_NEWLINES_FIXED');

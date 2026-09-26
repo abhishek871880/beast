@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');s=s.replace('startService(Intent(this,CameraAgentService::class.java).setAction("com.beast.agent.TEST_CAMERA"))','ContextCompat.startForegroundService(this,Intent(this,CameraAgentService::class.java).setAction("com.beast.agent.TEST_CAMERA"))');fs.writeFileSync(p,s);console.log('TEST_FGS_PATCHED');

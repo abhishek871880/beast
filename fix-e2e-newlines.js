@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');const lit=String.fromCharCode(92,110);s=s.split(lit).join(String.fromCharCode(10));fs.writeFileSync(p,s);console.log('E2E_NEWLINES_FIXED');

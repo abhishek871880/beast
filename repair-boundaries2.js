@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');const bs=String.fromCharCode(92,110),nl=String.fromCharCode(10);s=s.split('}'+bs+'        body.addView').join('}'+nl+'        body.addView');s=s.split(')'+bs+'        body.addView').join(')'+nl+'        body.addView');fs.writeFileSync(p,s);console.log('BOUNDARIES_FIXED');

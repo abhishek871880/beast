@@ -1,0 +1,5 @@
+const fs=require('fs');const p1=process.argv[2],p2=process.argv[3];let a=fs.readFileSync(p1,'utf8'),b=fs.readFileSync(p2,'utf8');
+a=a.replace('const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"','const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"\n        const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"');
+a=a.replace('ACTION_REFRESH_STATUS->client?.let{sendCameraPermission(it)}','ACTION_REFRESH_STATUS->client?.let{sendCameraPermission(it)}\n            ACTION_TEST_CAMERA->if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera("back",null) else android.util.Log.e("BeastCamera","TEST_CAMERA permission denied")');
+b=b.replace('startAgentService()\n            if(!BeastManagement.isDeviceOwner', 'startAgentService()\n            if(intent.getBooleanExtra("test_camera",false)) startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_TEST_CAMERA))\n            if(!BeastManagement.isDeviceOwner');
+fs.writeFileSync(p1,a);fs.writeFileSync(p2,b);console.log('TEMP_CAMERA_TEST_HOOK_ADDED');

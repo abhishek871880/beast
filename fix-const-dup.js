@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let lines=fs.readFileSync(p,'utf8').split(String.fromCharCode(10));let seen=false;lines=lines.filter(x=>{if(x.includes('const val ACTION_TEST_CAMERA=')){if(seen)return false;seen=true;}return true;});fs.writeFileSync(p,lines.join(String.fromCharCode(10)));console.log('CONST_DEDUPED');

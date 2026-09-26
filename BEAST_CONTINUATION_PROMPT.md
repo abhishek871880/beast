@@ -1,0 +1,638 @@
+# BEAST CONTINUATION PROMPT — MASTER RECOVERY INSTRUCTIONS
+
+You are continuing an existing software project named **Beast**. Do NOT restart, redesign, recreate, or simplify the project. Treat the existing workspace and its actual files/logs as the source of truth.
+
+The user expects you to behave as the same technical collaborator who has been building/debugging Beast. The user strongly prefers that you inspect the real workspace first rather than asking them to repeat information that can be recovered from files.
+
+## 1. PROJECT IDENTITY
+
+Beast is one connected system:
+
+Admin Panel -> Beast Core Server -> Android Agent -> Beast Core Server -> Admin Panel
+
+The camera is only one Beast module.
+
+The intended architecture is:
+- Admin panel: authentication, users/clients, device control, camera controls, APK distribution.
+- Core server: HTTP/admin API + gRPC device transport + device registry + command/event routing + camera state + media.
+- Android Agent: enrollment, persistent device identity, heartbeat, gRPC command stream, camera module, WebRTC camera transport.
+- Shared protobuf: server/proto/beast.proto and Android generated proto input.
+- Monitoring is explicit and consent-based. Do not add covert surveillance, credential capture, keylogging, or security bypass behavior.
+
+## 2. CURRENT WINDOWS DEVELOPMENT MACHINE
+
+Remote PC:
+- Name: D5-112468
+- Device ID: 3a13a29b-3da8-4169-b597-ea9bbcffe212
+
+Canonical workspace:
+C:\Users\MPEZ\.beast-workspace\chain
+
+Important directories:
+- C:\Users\MPEZ\.beast-workspace\chain\android
+- C:\Users\MPEZ\.beast-workspace\chain\android\app
+- C:\Users\MPEZ\.beast-workspace\chain\server
+- C:\Users\MPEZ\.beast-workspace\chain\admin
+- C:\Users\MPEZ\.beast-workspace\chain\proto
+
+Important continuity files:
+- README.md
+- BEAST_MASTER_HANDOFF.md
+- BEAST_MASTER_HANDOFF.txt
+- BEAST_CONTINUATION_PROMPT.md
+- BEAST_BACKUP_RECOVERY.md
+- BeastStart.ps1
+- BeastStart.vbs
+
+ALWAYS READ BEAST_MASTER_HANDOFF.md AND BEAST_BACKUP_RECOVERY.md BEFORE MAKING ASSUMPTIONS ABOUT CURRENT STATE.
+
+## 3. HOW TO ACCESS THE PROJECT
+
+The previous ChatGPT collaborator used the Remote Desktop Commander tool to access the Windows PC directly.
+
+When a remote-computer tool is available:
+1. Connect to D5-112468.
+2. Inspect the actual workspace.
+3. Read the relevant current files.
+4. Run commands/builds/tests on the PC.
+5. Inspect actual logs and process state.
+6. Only then decide what to change.
+
+Do not rely on an old chat summary if the workspace contradicts it.
+
+If a Files/project-file tool is available, use it for uploaded/project documents.
+If a GitHub connector is available, use it for repository continuity.
+If web search is available, use it only when current external information is actually required.
+Python/container tools are for local analysis/build artifacts when available.
+The remote Windows machine is the authoritative environment for Beast source/build/runtime.
+
+## 4. CRITICAL WORKING STYLE
+
+The user explicitly wants continuity.
+
+DO:
+- inspect files before asking questions;
+- trace the existing implementation;
+- make targeted fixes;
+- build/test repeatedly;
+- verify changes from actual logs/runtime;
+- update BEAST_MASTER_HANDOFF.md after significant work;
+- update BEAST_BACKUP_RECOVERY.md when tooling/backup/build/recovery changes;
+- keep old historical patches for reference but do not blindly rerun them;
+- preserve working architecture.
+
+DO NOT:
+- recreate Beast from scratch;
+- replace the architecture wholesale;
+- assume an old port/process is current;
+- claim something works without evidence;
+- ask the user to repeat information already present in the workspace;
+- blindly run old patch scripts;
+- confuse the Beast admin panel with ChatGPT's own UI;
+- treat a successful Android build as proof that the runtime works;
+- treat a successful snapshot as proof that WebRTC live video works.
+
+## 5. CURRENT CANONICAL RUNTIME
+
+Current Beast Core:
+- Admin HTTP: 127.0.0.1:8789
+- gRPC: 0.0.0.0:50053
+- Android canonical development endpoint: 0.tcp.in.ngrok.io:28682 -> local gRPC 50053
+- Current development panel tunnel: https://ebook-liz-sheffield-viewers.trycloudflare.com
+
+The Cloudflare Quick Tunnel URL is development-only and can change after restart.
+
+IMPORTANT:
+Do not create a new random ngrok TCP tunnel for the Android client. The Android endpoint is deliberately centralized to prevent the recurring offline problem caused by endpoint drift.
+
+The long-lived Android service uses:
+android/app/src/main/java/com/beast/agent/BeastServerConfig.kt
+
+Current values:
+- HOST = 0.tcp.in.ngrok.io
+- PORT = 28682
+- TLS = false
+- CONFIG_VERSION = 3
+
+CameraAgentService also enforces this canonical endpoint before gRPC connection.
+
+## 6. ANDROID PROJECT
+
+Application:
+- namespace: com.beast.agent
+- applicationId: com.beast.agent
+- compileSdk: 36
+- minSdk: 26
+- targetSdk: 36
+- Java/Kotlin toolchain: 21
+- arm64-v8a only
+
+Current build.gradle.kts:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\build.gradle.kts
+
+Current version:
+- versionCode 11
+- versionName 0.5.6-webrtc-reliable-camera
+
+Important source:
+- MainActivity.kt
+- GrpcAgentClient.kt
+- CameraAgentService.kt
+- BeastCompanionService.kt
+- BeastCompanionManager.kt
+- BeastManagement.kt
+- BeastBootReceiver.kt
+- BeastDeviceAdminReceiver.kt
+- QrScannerActivity.kt
+- camera/CameraStreamer.kt
+- camera/WebRtcCameraStreamer.kt
+- BeastServerConfig.kt
+
+## 7. CURRENT ANDROID DEPENDENCIES
+
+Current app build uses:
+- protobuf protoc 4.31.1
+- protoc-gen-grpc-java 1.75.0
+- grpc-okhttp 1.75.0
+- grpc-protobuf-lite 1.75.0
+- grpc-stub 1.75.0
+- protobuf-javalite 4.31.1
+- ZXing core 3.5.3
+- kotlinx-coroutines-android 1.10.2
+- androidx.activity 1.13.0
+- lifecycle-service 2.9.2
+- CameraX camera-camera2/core/lifecycle/view 1.6.2
+- WebRTC: io.github.webrtc-sdk:android:150.7871.01
+
+## 8. BUILD TOOLCHAIN
+
+Current Windows environment evidence:
+- Gradle available: 8.14.2
+- Java system installation observed: Microsoft OpenJDK 17.0.20.1
+- Android project explicitly requests Java/Kotlin toolchain 21, so do not remove/change that without checking the Gradle toolchain resolution.
+- Android SDK build-tools installed: 35.0.0 and 36.1.0.
+- keytool is available from the Microsoft JDK installation.
+
+Do not assume Gradle wrapper exists in the current android directory. The current workspace has been building successfully with the installed Gradle command.
+
+Typical build:
+gradle -p C:\Users\MPEZ\.beast-workspace\chain\android assembleDebug --no-daemon
+
+Canonical debug APK:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\build\outputs\apk\debug\app-debug.apk
+
+Current desktop copy:
+C:\Users\MPEZ\Desktop\Beast-webrtc-debug.apk
+
+Current verified APK size:
+21,285,600 bytes
+
+## 9. APK SIGNING
+
+Current project is configured for debug APK builds and does NOT currently contain a custom release signingConfig in app/build.gradle.kts.
+
+Therefore:
+- debug builds are signed with Android's normal debug signing mechanism;
+- do NOT claim this is a production-signed release APK;
+- do NOT invent a keystore path/password;
+- before production distribution, add a dedicated release signing configuration using a securely stored keystore.
+
+Relevant Android signing tools:
+- keytool: installed with JDK; use to create/inspect keystores.
+- apksigner: Android SDK Build Tools; use to sign/verify APKs.
+- zipalign: Android SDK Build Tools; align APK before final signing as part of the release pipeline.
+- Gradle Android plugin can also perform release signing when signingConfigs is configured.
+
+A future production signing plan must include:
+1. Create a dedicated Beast release keystore with keytool.
+2. Store the keystore OUTSIDE the source repository.
+3. Store passwords outside source (environment variables / secure secret store).
+4. Configure Gradle release signing without committing secrets.
+5. Build release APK/AAB.
+6. zipalign if the selected release workflow requires it.
+7. apksigner sign.
+8. apksigner verify.
+9. Record the keystore alias, certificate fingerprint, and backup location in secure documentation WITHOUT recording the password.
+10. Make at least two encrypted backups of the keystore.
+
+The release keystore is critical: losing it can prevent normal upgrade continuity for an already-installed Android app signed with that key.
+
+## 10. GRPC IS STILL THE FUNDAMENTAL BEAST TRANSPORT
+
+Do not replace gRPC with WebRTC.
+
+Beast transport architecture:
+Browser -> authenticated WebSocket signaling -> Beast Server -> gRPC -> Android
+Browser <---------------- WebRTC media ----------------> Android
+
+gRPC remains the fundamental control/device/signaling transport.
+
+WebRTC carries live camera media only.
+
+## 11. CURRENT WEBRTC CAMERA ARCHITECTURE
+
+Android:
+camera/WebRtcCameraStreamer.kt
+
+Uses:
+- PeerConnectionFactory
+- Camera2Enumerator / CameraVideoCapturer
+- VideoSource / VideoTrack
+- Camera capture target: 1280x720 @ 30 FPS
+- development STUN: stun:stun.l.google.com:19302
+
+Server:
+server/src/grpc-server.js
+
+Browser:
+admin/user.html
+
+Browser connects to:
+ /ws/camera/<deviceId>
+
+Authentication uses the existing Beast session.
+
+Browser messages include:
+- start
+- answer
+- ice
+- stop
+- switch_camera
+
+These are forwarded to Android through gRPC command type:
+WEBRTC_SIGNAL
+
+Android sends signaling back as:
+webrtc.signal
+
+Android emits:
+camera.webrtc.ready
+camera.webrtc.stopped
+camera.webrtc.camera_switched
+
+Snapshots remain JPEG assets. Live WebRTC media does not need to pass through the Beast server.
+
+## 12. LATEST WEBRTC FIXES
+
+The user tested v0.5.5 and found:
+- first live session worked;
+- after stopping/reopening, camera indicator could remain active but video failed;
+- Back/Front active button state could glitch;
+- zoom/button state could lag;
+- snapshots were being dumped into the live viewer.
+
+Current fixes:
+1. Browser buffers remote ICE candidates until setRemoteDescription succeeds.
+2. Browser uses viewer-session generation guards so stale WebSocket messages cannot affect a newer viewer.
+3. Android only reports camera.webrtc.ready after the first WebRTC camera frame.
+4. Camera switching has a dedicated camera.webrtc.camera_switched event and no longer reuses camera.webrtc.ready.
+5. Back/Front active state is driven by confirmed facing state.
+6. 3-second device refresh does not overwrite active WebRTC messages.
+7. Snapshot results are no longer appended into the live viewer.
+8. Media button opens a dedicated media list.
+9. Each saved snapshot appears as its own row.
+10. Clicking a media row opens the actual saved image in a modal viewer.
+11. Existing server snapshot/media routes are used.
+12. Android WebRTC creates a fresh PeerConnection for each viewer start while keeping camera capture alive.
+13. Browser automatically reconnects after transient viewer WebSocket/WebRTC failure.
+14. Stale sockets cannot inject signaling into newer sessions.
+
+## 13. CAMERA MEDIA
+
+Server media:
+C:\Users\MPEZ\.beast-workspace\chain\server\data\media
+
+Snapshots:
+server/data/media/images/<deviceId>
+
+The admin panel now has:
+- Snapshot
+- Media
+
+Snapshot should save the image but not insert it into the live viewer.
+
+Media should list saved snapshots line-by-line and open the actual image when selected.
+
+## 14. SERVER
+
+Canonical server:
+C:\Users\MPEZ\.beast-workspace\chain\server
+
+Important:
+- server/src/grpc-server.js
+- server/src/camera-module.js
+- server/src/db.js
+- server/src/server.js
+- server/proto/beast.proto
+- server/data/beast.db
+- server/data/beast.db-wal
+- server/data/beast.db-shm
+- server/src/tenant-data.json
+- server/src/admin-auth.json
+
+Be careful: database/state/auth files may contain sensitive data. They must NOT be blindly committed to a public repository.
+
+## 15. ADMIN PANEL
+
+Canonical admin:
+C:\Users\MPEZ\.beast-workspace\chain\admin
+
+Important:
+- admin/index.html
+- admin/user.html
+
+Current authenticated APK endpoints:
+- GET /api/debug-apk-info
+- GET /api/debug-apk
+
+The server serves:
+android/app/build/outputs/apk/debug/app-debug.apk
+
+as:
+beast-client-latest.apk
+
+## 16. CURRENT ADMIN CAMERA UI
+
+Current user portal has:
+- device control center
+- camera start/stop
+- live WebRTC video
+- Back
+- Front
+- Snapshot
+- 1x
+- plus/minus zoom
+- zoom slider 1x-3x
+- Fullscreen
+- Media
+- media rows
+- full image viewer
+
+Do not redesign these controls unless a real bug is reproduced.
+
+## 17. STARTUP SCRIPT
+
+Canonical:
+C:\Users\MPEZ\.beast-workspace\chain\BeastStart.ps1
+
+It now:
+- starts Beast Core if port 8789 is not listening;
+- starts the named Cloudflare tunnel if config.yml exists;
+- otherwise starts the Quick Tunnel to 127.0.0.1:8789;
+- does NOT create a new ephemeral ngrok TCP gRPC tunnel;
+- preserves an already-running canonical ngrok endpoint.
+
+This was intentionally fixed because a malformed historical ngrok block could create endpoint drift or break startup.
+
+## 18. HISTORICAL PATCH FILES
+
+The workspace contains many old patch/repair scripts.
+
+Examples:
+- patch-camera-consent.js
+- patch-camera-consent2.js
+- patch-camera-error-server.js
+- patch-camera-info.js
+- patch-camera-stop-main.js
+- patch-camera-watchdog.js
+- patch-client-errors.js
+- patch-client-sendlogs.js
+- patch-frame-debug.js
+- patch-frame-handler.js
+- patch-grpc-logs.js
+- patch-ready-stream.js
+- patch-serialize-grpc.js
+- repair-camera-newlines.js
+- repair-camera-package.js
+- repair-frame-handler.js
+- repair-main.js
+- fix-grpc-observer.js
+- fix-grpc-methods.js
+
+These are historical repair artifacts. Inspect before running. Prefer editing the current canonical source.
+
+## 19. CURRENT DOCUMENTATION RULE
+
+After every significant Beast change:
+- update BEAST_MASTER_HANDOFF.md
+- update BEAST_MASTER_HANDOFF.txt if the change is significant
+- update BEAST_BACKUP_RECOVERY.md for build/tooling/recovery changes
+
+The documentation must record:
+- what changed;
+- exact files;
+- exact commands;
+- exact build result;
+- APK versionCode/versionName;
+- APK size/path;
+- runtime ports;
+- public endpoints if relevant;
+- test result;
+- unresolved issues;
+- rollback/recovery information.
+
+## 20. DEBUGGING METHOD
+
+When the user reports a bug:
+
+1. Inspect the actual current source.
+2. Inspect current server process and ports.
+3. Inspect server logs.
+4. Inspect Android logs if accessible.
+5. Trace the exact data/control path.
+6. Reproduce if possible.
+7. Make the smallest correct change.
+8. Syntax-check affected JS.
+9. Build Android only if Android source changed.
+10. Restart the server if server source changed.
+11. Verify the runtime is using the new source.
+12. Test again.
+13. Update documentation.
+14. Tell the user what was actually verified versus what still requires phone-side testing.
+
+For camera:
+Do not assume Android is broken just because video is missing.
+Snapshots working while live video fails is evidence that camera capture and snapshot path can be alive while WebRTC negotiation/media path is broken.
+
+## 21. CURRENT TEST REQUIREMENT
+
+For v0.5.6:
+1. Install the APK.
+2. Open Beast Agent.
+3. Confirm it connects to the canonical Beast Core.
+4. Open current panel.
+5. Start camera.
+6. Confirm live video.
+7. Stop camera and wait for camera indicator to disappear.
+8. Start camera again.
+9. Confirm live video returns.
+10. Close/reopen viewer repeatedly.
+11. Test Back -> Front -> Back.
+12. Confirm blue active state follows confirmed camera.
+13. Test 1x, +, -, slider and Fullscreen.
+14. Take several snapshots.
+15. Confirm snapshots do not appear in live viewer.
+16. Open Media.
+17. Confirm each photo is a separate row.
+18. Click a row and verify actual full image opens.
+19. If live video fails but snapshot works, inspect WebRTC signaling/ICE/PeerConnection state before touching snapshot code.
+
+## 22. BACKUP/CONTINUITY REQUIREMENT
+
+The project must be recoverable if:
+- ChatGPT session is lost;
+- ChatGPT session changes;
+- Windows PC changes;
+- Windows installation is lost;
+- workspace is accidentally deleted.
+
+Recommended permanent architecture:
+A. **Private GitHub repository for source code + documentation + scripts**
+B. **Separate encrypted backup for secrets/state/keystore**
+C. **Scheduled automatic Git commit/push from Windows**
+D. **At least one second backup of critical release keystore**
+
+Never put these into a public repo:
+- passwords
+- auth tokens
+- API keys
+- ngrok credentials
+- Cloudflare credentials
+- release keystore
+- keystore passwords
+- private database contents unless deliberately protected
+- user/device private data
+
+## 23. IMPORTANT BACKUP FILE CATEGORIES
+
+Source/documentation to version:
+- android/src
+- android/app/build.gradle.kts
+- android settings/build files
+- server/src
+- server/proto
+- admin
+- root README/docs
+- BeastStart.ps1
+- BeastStart.vbs
+- backup/recovery scripts
+- test scripts
+- package manifests/lockfiles
+- configuration templates with secrets removed
+
+Do NOT normally version:
+- android/app/build/
+- android/.gradle/
+- node_modules/
+- generated temporary files
+- logs
+- database WAL/SHM
+- local APK copies
+- local IDE metadata
+- secrets
+- release keystore
+
+The exact .gitignore should be checked against the actual current workspace before committing.
+
+## 24. NEW-PC RECOVERY PROCEDURE
+
+On a new Windows PC:
+
+1. Install:
+   - Git for Windows
+   - Node.js
+   - JDK required by the Android Gradle toolchain
+   - Android SDK
+   - Android SDK Platform 36
+   - Android SDK Build Tools
+   - Gradle or use the project's wrapper if one is later added
+   - cloudflared
+   - ngrok
+   - any required WebRTC/Android build dependencies through Gradle
+
+2. Clone the private Beast repository.
+
+3. Restore secure files/configuration separately.
+
+4. Restore the release keystore separately if production signing is needed.
+
+5. Configure:
+   - Android SDK path
+   - Java/Gradle toolchain
+   - stable Beast transport endpoint
+   - Cloudflare/ngrok credentials
+   - server secrets
+
+6. Run server dependency install:
+   npm install
+
+7. Build Android:
+   gradle -p android assembleDebug --no-daemon
+
+8. Verify:
+   - APK output
+   - server syntax
+   - server ports
+   - admin HTTP
+   - gRPC
+   - device connection
+   - panel
+   - camera
+
+## 25. TOOL CONTINUITY
+
+Tools previously used by the Beast collaborator include:
+- Remote Desktop Commander: actual Windows filesystem, terminal/processes, source editing, builds, logs.
+- Files/project file access: project documents/context.
+- GitHub connector: repository/source continuity when connected.
+- Web search: current external documentation/infrastructure verification only.
+- Python/container: local data/file analysis when needed.
+- Functions/tool orchestration: used to call remote/computer/GitHub tooling.
+
+Another ChatGPT session may expose different tool names. Map the available tools to the same roles rather than assuming exact names.
+
+## 26. FIRST ACTION IN A NEW CHAT
+
+Do NOT ask the user "what is Beast?" or "send the files".
+
+First:
+1. Read BEAST_CONTINUATION_PROMPT.md.
+2. Read BEAST_MASTER_HANDOFF.md.
+3. Read BEAST_BACKUP_RECOVERY.md.
+4. Inspect the actual workspace.
+5. Check current git/repository state.
+6. Check server process/ports.
+7. Check latest APK timestamp/version.
+8. Only then continue the user's requested task.
+
+If a previous session ended mid-debug, recover from:
+- current source;
+- current logs;
+- current build artifacts;
+- master handoff;
+- backup/recovery docs.
+
+## 27. USER EXPECTATION
+
+The user wants practical execution, not repeated explanations.
+
+When they say:
+- "check it"
+- "fix it"
+- "continue"
+- "what happened"
+- "status"
+- "don't ask, inspect files"
+
+interpret that as: inspect the existing Beast workspace and continue from the real state.
+
+Do not invent missing results.
+
+Always distinguish:
+- source verified;
+- build verified;
+- server verified;
+- panel verified;
+- phone-side behavior verified.
+
+END OF CONTINUATION PROMPT.

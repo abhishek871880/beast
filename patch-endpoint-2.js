@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');const old='private const val PORT=16082';if(!s.includes(old))throw new Error('16082 not found');s=s.replace(old,'private const val PORT=18654');fs.writeFileSync(p,s);console.log('UPDATED_ENDPOINT_18654');

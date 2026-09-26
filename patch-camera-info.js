@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');s=s.replace("lastFrameAt:f?.receivedAt||0,","lastFrameAt:f?.receivedAt||0,\n      lastError:this.devices.get(deviceId)?.cameraError||'',\n      lastErrorAt:this.devices.get(deviceId)?.cameraErrorAt||0,");fs.writeFileSync(p,s);console.log('CAMERA_INFO_ERROR_ADDED');

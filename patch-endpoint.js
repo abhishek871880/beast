@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[1];let s=fs.readFileSync(p,'utf8');s=s.replace('private const val PORT=18654','private const val PORT=18654');fs.writeFileSync(p,s);console.log('gRPC endpoint updated to 18654');

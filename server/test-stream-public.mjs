@@ -1,0 +1,10 @@
+import grpc from '@grpc/grpc-js';
+import protoLoader from '@grpc/proto-loader';
+const proto='C:\\Users\\MPEZ\\.beast-workspace\\chain\\server\\proto\\beast.proto';
+const def=protoLoader.loadSync(proto,{keepCase:false,longs:String,enums:String,defaults:true,oneofs:true});
+const pkg=grpc.loadPackageDefinition(def).beast.v1;
+const c=new pkg.DeviceService('0.tcp.in.ngrok.io:18654',grpc.credentials.createInsecure());
+const call=c.commandStream({onNext:m=>console.log('SERVERMSG',m),onError:e=>console.error('ERR',e),onCompleted:()=>console.log('DONE')});
+call.write({deviceId:'5e2a1e022a5803f1',heartbeat:{deviceId:'5e2a1e022a5803f1',agentVersion:'test',modules:['core','camera'],unixMs:Date.now()}});
+call.write({deviceId:'5e2a1e022a5803f1',event:{type:'test.stream',payloadJson:Buffer.from('{}'),unixMs:Date.now()}});
+console.log('SENT');setTimeout(()=>{call.end();},5000);

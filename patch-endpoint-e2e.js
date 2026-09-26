@@ -1,0 +1,10 @@
+const fs=require('fs');
+const p1=process.argv[2],p2=process.argv[3],nl=String.fromCharCode(10);
+let s=fs.readFileSync(p1,'utf8');
+s=s.replace('c=GrpcAgentClient(this@CameraAgentService,HOST,PORT,false)', 'val prefs=getSharedPreferences("beast",MODE_PRIVATE)'+nl+'                    val connectHost=prefs.getString("server_host",HOST) ?: HOST'+nl+'                    val connectPort=prefs.getInt("server_port",PORT)'+nl+'                    val connectTls=prefs.getBoolean("server_tls",false)'+nl+'                    c=GrpcAgentClient(this@CameraAgentService,connectHost,connectPort,connectTls)');
+fs.writeFileSync(p1,s);
+let m=fs.readFileSync(p2,'utf8');
+const old='if(intent.getBooleanExtra("beast_test_camera",false)) {';
+if(m.includes(old) && !m.includes('server_host","10.0.2.2')) m=m.replace(old,'if(intent.getBooleanExtra("beast_test_camera",false)) {'+nl+'            getSharedPreferences("beast",MODE_PRIVATE).edit().putString("server_host","10.0.2.2").putInt("server_port",50051).putBoolean("server_tls",false).apply()');
+fs.writeFileSync(p2,m);
+console.log('ENDPOINT_CONFIG_PATCHED');

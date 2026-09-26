@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');s=s.replace('override fun beforeStart(requestStream:ClientCallStreamObserver<ClientMessage>)','override fun beforeStart(requestStream:ClientCallStreamObserver<ServerMessage>)');fs.writeFileSync(p,s);console.log('GRPC_BEFORESTART_FIXED');

@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');s=s.replace('        const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"\\n        const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"','        const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"');fs.writeFileSync(p,s);console.log('TEST_ACTION_DUP_FIXED');

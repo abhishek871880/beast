@@ -1,0 +1,254 @@
+# BEAST BACKUP & RECOVERY PLAN
+
+## Goal
+
+Beast must survive:
+- ChatGPT session loss/change;
+- Windows PC replacement;
+- disk failure;
+- accidental workspace deletion.
+
+The authoritative source should be a private Git repository containing source code, documentation, build configuration, scripts and tests. Runtime secrets, private state and release signing keys must be backed up separately and securely.
+
+## Current situation
+
+As of 2026-09-26:
+- Beast workspace: C:\Users\MPEZ\.beast-workspace\chain
+- Git is NOT currently installed/available in PATH on the development PC.
+- Therefore the workspace is not yet protected by a local Git history.
+- A GitHub connector is available to ChatGPT, but the available connector does not expose repository-creation. The user should create a private GitHub repository once, then the PC can be connected to it with normal Git.
+- Do not upload secrets or private runtime databases blindly.
+
+## Recommended permanent backup design
+
+### Layer 1 — Private GitHub repository
+
+Put in private Git:
+- android source and Gradle configuration;
+- server source;
+- admin source;
+- protobuf contracts;
+- README and all Beast handoff/continuity documentation;
+- BeastStart.ps1 / BeastStart.vbs;
+- test scripts;
+- package manifests/lockfiles;
+- safe configuration templates;
+- backup/recovery scripts.
+
+Use version history for every significant change.
+
+Recommended repository name: beast-project
+The repository should be PRIVATE.
+
+### Layer 2 — Secure secrets backup
+
+Keep outside Git:
+- release keystore;
+- keystore passwords;
+- ngrok auth token/config containing credentials;
+- Cloudflare credentials;
+- server authentication secrets;
+- admin credentials;
+- private device data;
+- production database;
+- sensitive tenant data.
+
+Keep an encrypted backup of critical secrets in at least two locations.
+
+### Layer 3 — Runtime/state backup
+
+Back up separately, preferably encrypted:
+- server/data/beast.db
+- server/data/beast.db-wal
+- server/data/beast.db-shm when relevant
+- server/src/tenant-data.json if it contains required deployment state
+- server/src/admin-auth.json if it is required for recovery
+- required Cloudflare/ngrok configuration
+- production media if it must survive PC loss.
+
+Do not put these files into the normal source repository unless they are intentionally sanitized and protected.
+
+## Git installation
+
+Git is currently missing from PATH on the Beast PC.
+
+Install Git for Windows before initial repository setup.
+
+After installation verify:
+
+git --version
+
+Then from:
+
+C:\Users\MPEZ\.beast-workspace\chain
+
+run:
+
+git init
+
+Set identity:
+
+git config user.name "Beast Developer"
+git config user.email "<your GitHub email>"
+
+Add the private GitHub remote after creating the private repository:
+
+git remote add origin <PRIVATE_GITHUB_REPO_URL>
+
+Do not put GitHub passwords/tokens into scripts.
+
+## .gitignore policy
+
+At minimum exclude:
+- node_modules/
+- android/.gradle/
+- android/build/
+- android/app/build/
+- *.apk
+- *.aab
+- *.log
+- local.properties
+- server/data/*.db
+- server/data/*.db-wal
+- server/data/*.db-shm
+- server/data/media/
+- credential/config files containing secrets
+- *.jks
+- *.keystore
+- .idea/
+- generated temporary files
+
+Before committing, inspect the final git status and make sure no secret/keystore/database has slipped in.
+
+## Initial backup procedure
+
+After Git is installed and the private repository exists:
+
+1. Create/verify .gitignore.
+2. git init
+3. git add .
+4. git status
+5. Inspect the staged file list carefully.
+6. git commit -m "Beast baseline recovery snapshot"
+7. git branch -M main
+8. git remote add origin <repo>
+9. git push -u origin main
+
+Do NOT push until git status confirms secrets are excluded.
+
+## Live/automatic backup
+
+The desired behavior is automatic protection after changes.
+
+Recommended Windows Task Scheduler job:
+- run every 10-15 minutes while the PC is logged in;
+- working directory: C:\Users\MPEZ\.beast-workspace\chain;
+- execute a PowerShell backup script;
+- script should:
+  1. check git exists;
+  2. run git add only on tracked/safe source;
+  3. check git status --porcelain;
+  4. if changes exist, commit with timestamp;
+  5. push to origin;
+  6. log success/failure locally.
+
+Do not automatically add ignored secret/state files.
+
+A second manual checkpoint should be made after every major Beast release/build.
+
+## Important limitation
+
+GitHub is excellent for source/documentation/version history, but it should NOT be the only backup of:
+- release keystore;
+- credentials;
+- production DB;
+- private media/state.
+
+Those require separate encrypted backup.
+
+## APK signing/release recovery
+
+Current Beast Android project only has debug signing. There is no custom release signingConfig in the current app/build.gradle.kts.
+
+Debug:
+- gradle -p android assembleDebug --no-daemon
+- debug APK is signed using Android's debug signing mechanism.
+
+Production:
+- create a dedicated release keystore with keytool;
+- keep it outside Git;
+- back it up twice in encrypted storage;
+- configure Gradle release signing using environment/secure secret inputs;
+- use Android SDK Build Tools apksigner for verification/signing when the release workflow requires it;
+- use zipalign before final signing when required by the chosen release workflow;
+- record certificate SHA-256 fingerprint in safe documentation;
+- never record the keystore password in project docs.
+
+Losing the production signing key can prevent future updates from being accepted as updates to the same installed Android application.
+
+## Current build environment to document/recreate
+
+Observed on the current PC:
+- Gradle 8.14.2 available;
+- Microsoft OpenJDK 17.0.20.1 installed system-wide;
+- Android project explicitly uses Java/Kotlin toolchain 21;
+- Android SDK build-tools 35.0.0 and 36.1.0 are installed;
+- keytool is available from the Microsoft JDK;
+- current app compileSdk/targetSdk: 36;
+- minSdk: 26;
+- ABI: arm64-v8a.
+
+Always inspect the current machine before assuming exact tool paths.
+
+## Current Beast build
+
+Current version:
+- versionCode 11
+- versionName 0.5.6-webrtc-reliable-camera
+
+APK:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\build\outputs\apk\debug\app-debug.apk
+
+Desktop copy:
+C:\Users\MPEZ\Desktop\Beast-webrtc-debug.apk
+
+Current verified size:
+21,285,600 bytes
+
+## Recovery on another PC
+
+1. Install Git for Windows.
+2. Clone private Beast repository.
+3. Restore secure secrets separately.
+4. Restore release keystore separately if needed.
+5. Install Node.js.
+6. Install compatible JDK/Android SDK/Build Tools.
+7. Ensure Java/Kotlin 21 toolchain can be resolved.
+8. Install server dependencies with npm install.
+9. Start server on the canonical configured ports.
+10. Configure the stable public gRPC endpoint.
+11. Configure Cloudflare/admin access.
+12. Build: gradle -p android assembleDebug --no-daemon
+13. Verify server syntax: node --check server/src/grpc-server.js
+14. Verify admin HTTP.
+15. Verify gRPC.
+16. Verify Android enrollment/heartbeat.
+17. Verify camera/WebRTC.
+18. Update BEAST_MASTER_HANDOFF.md with the new machine/runtime information.
+
+## ChatGPT continuity
+
+The repository must contain:
+- README.md
+- BEAST_MASTER_HANDOFF.md
+- BEAST_MASTER_HANDOFF.txt
+- BEAST_CONTINUATION_PROMPT.md
+- BEAST_BACKUP_RECOVERY.md
+
+A new ChatGPT session should read those files before asking the user to explain Beast again.
+
+## Golden rule
+
+Source code and documentation live in GitHub.
+Secrets/keys/state live in encrypted separate backup.
+The local PC is a working copy, not the only copy.
