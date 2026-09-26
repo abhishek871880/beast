@@ -1,8 +1,8 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beast User Portal</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:15px system-ui,-apple-system,sans-serif;background:#080a0f;color:#f5f7fa}.shell{max-width:1100px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.brand{font-size:23px;font-weight:800}.muted{color:#8f99a8}.card{background:#11151c;border:1px solid #252c37;border-radius:18px;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.hero{padding:26px;background:linear-gradient(145deg,#121a28,#0e1219);border:1px solid #293343;border-radius:22px;margin-bottom:18px}.status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;background:#1b2430;font-size:13px}.dot{width:8px;height:8px;border-radius:50%;background:#697383}.online .dot{background:#35d399}.btn{border:0;border-radius:10px;padding:11px 14px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}.ghost{background:#202733}.danger{background:#8f241c}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.small{font-size:13px}.module{padding:8px 10px;border:1px solid #29313d;border-radius:10px;display:inline-block;margin:4px 4px 0 0;color:#cbd3df}.stat{background:#0c1015;border:1px solid #252c37;border-radius:14px;padding:16px}.stat b{display:block;font-size:12px;color:#7f8ca0;margin-bottom:6px}.stat strong{font-size:18px}.viewer img,.viewer video{width:100%;margin-top:14px;border-radius:14px;background:#000;display:block}.camera-stage{position:relative;margin-top:14px;border-radius:14px;overflow:hidden;background:#000}.camera-stage video{margin:0;transform-origin:center center}.camera-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px;background:#0b0f15;border-top:1px solid #252c37}.camera-controls button{border:0;border-radius:9px;padding:8px 11px;background:#202733;color:#fff;font-weight:700;transition:background .12s,transform .12s}.camera-controls button.active,.camera-controls button.primary{background:#2563eb}.camera-controls button:active{transform:scale(.97)}.camera-controls .danger{background:#8f241c}.camera-controls input{width:110px;margin:0}.zoom-label{font-size:12px;color:#9aa5b5}.media-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}.media-row{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #252c37;border-radius:10px;background:#0c1015;cursor:pointer}.media-row img{width:72px;height:48px;object-fit:cover;border-radius:7px;background:#000}.media-row .meta{min-width:0;flex:1}.media-viewer{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:20px;z-index:1000}.media-viewer img{max-width:96vw;max-height:88vh;border-radius:12px}.media-viewer button{position:fixed;top:18px;right:18px;border:0;border-radius:10px;padding:10px 14px;background:#202733;color:#fff;font-weight:700}.section{margin-top:16px}@media(max-width:600px){.shell{padding:14px}.top{align-items:flex-start}.hero{padding:18px}.row{flex-wrap:wrap}}
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;font:15px system-ui,-apple-system,sans-serif;background:#080a0f;color:#f5f7fa}.shell{max-width:1100px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.brand{font-size:23px;font-weight:800}.muted{color:#8f99a8}.card{background:#11151c;border:1px solid #252c37;border-radius:18px;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.hero{padding:26px;background:linear-gradient(145deg,#121a28,#0e1219);border:1px solid #293343;border-radius:22px;margin-bottom:18px}.status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;background:#1b2430;font-size:13px}.dot{width:8px;height:8px;border-radius:50%;background:#697383}.online .dot{background:#35d399}.btn{border:0;border-radius:10px;padding:11px 14px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}.ghost{background:#202733}.danger{background:#8f241c}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.small{font-size:13px}.module{padding:8px 10px;border:1px solid #29313d;border-radius:10px;display:inline-block;margin:4px 4px 0 0;color:#cbd3df}.stat{background:#0c1015;border:1px solid #252c37;border-radius:14px;padding:16px}.stat b{display:block;font-size:12px;color:#7f8ca0;margin-bottom:6px}.stat strong{font-size:18px}.viewer img,.viewer video{width:100%;margin-top:14px;border-radius:14px;background:#000;display:block}.camera-stage{position:relative;margin-top:14px;border-radius:14px;overflow:hidden;background:#000}.camera-stage video{margin:0;transform-origin:center center}.camera-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px;background:#0b0f15;border-top:1px solid #252c37}.camera-controls button{border:1px solid #303a49;border-radius:11px;padding:9px 12px;background:linear-gradient(180deg,#232b38,#1a202a);color:#f5f7fa;font-weight:750;cursor:pointer;transition:transform .08s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease}.camera-controls button:hover{background:#2a3443;border-color:#465366}.camera-controls button:active{transform:translateY(1px) scale(.97);box-shadow:inset 0 2px 5px rgba(0,0,0,.35)}.camera-controls button.active,.camera-controls button.primary{background:linear-gradient(180deg,#3478ff,#2563eb);border-color:#4d8cff;box-shadow:0 0 0 2px rgba(37,99,235,.16)}.camera-controls .danger{background:#8f241c}.camera-controls input{width:110px;margin:0}.zoom-label{font-size:12px;color:#9aa5b5}.media-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}.media-row{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #252c37;border-radius:10px;background:#0c1015;cursor:pointer}.media-row img{width:72px;height:48px;object-fit:cover;border-radius:7px;background:#000}.media-row .meta{min-width:0;flex:1}.media-viewer{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:20px;z-index:1000}.media-viewer img{max-width:96vw;max-height:88vh;border-radius:12px}.media-viewer button{position:fixed;top:18px;right:18px;border:0;border-radius:10px;padding:10px 14px;background:#202733;color:#fff;font-weight:700}.section{margin-top:16px}@media(max-width:600px){.shell{padding:14px}.top{align-items:flex-start}.hero{padding:18px}.row{flex-wrap:wrap}}
 </style></head><body><main class="shell"><div class="top"><div><div class="brand">Beast User Portal</div><div id="identity" class="muted">Loading…</div></div><button id="logout" class="btn ghost">Sign out</button></div><div id="root"></div></main><script>
-const root=document.querySelector('#root');let detailTimer=null;let rtcWs=null,rtcPc=null,rtcDevice=null;let cameraZoom=1;let cameraFacing='back';let rtcIntentionalClose=false,rtcReconnectTimer=null;let rtcRemoteSet=false,rtcPendingIce=[];let rtcSession=0;
+const root=document.querySelector('#root');let detailTimer=null;let rtcWs=null,rtcPc=null,rtcDevice=null;let cameraZoom=1;let cameraFacing='back';let rtcIntentionalClose=false,rtcReconnectTimer=null;let rtcRemoteSet=false,rtcPendingIce=[];let rtcSession=0;let rtcViewerSession='';let rtcHandshakeTimer=null;let rtcHandshakeAttempts=0;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(path,opts={}){const r=await fetch(path,{credentials:'same-origin',...opts});if(r.status===401){location.href='/';throw Error('unauthorized')}return r.json()}
 async function boot(){const s=await api('/api/auth/session');if(!s.authenticated){location.href='/';return}if(s.user.role==='platform_admin'){location.href='/';return}document.querySelector('#identity').textContent=(s.user.displayName||s.user.username)+' • '+s.client.name;await renderList()}
@@ -17,6 +17,8 @@ async function openWebRtc(id){
   rtcDevice=id;
   rtcRemoteSet=false;rtcPendingIce=[];rtcSession++;
   const session=rtcSession;
+  rtcViewerSession=crypto.randomUUID();
+  rtcHandshakeAttempts=0;
   const proto=location.protocol==='https:'?'wss':'ws';
   const ws=rtcWs=new WebSocket(proto+'://'+location.host+'/ws/camera/'+encodeURIComponent(id));
   ws.onmessage=async ev=>{
@@ -24,7 +26,8 @@ async function openWebRtc(id){
       const m=JSON.parse(ev.data);
       if(ws!==rtcWs||session!==rtcSession)return;
       if(m.type==='camera_ready'){
-        if(ws===rtcWs&&ws.readyState===1)ws.send(JSON.stringify({type:'start'}));
+        if(m.viewerSession)rtcViewerSession=m.viewerSession;
+        beginRtcHandshake(ws,session);
         return;
       }
       if(m.type==='camera_switched'){
@@ -35,6 +38,7 @@ async function openWebRtc(id){
       }
       if(m.type==='signal'){
         const s=m.signal;
+        if(s.viewerSession&&s.viewerSession!==rtcViewerSession)return;
         if(s.type==='offer'){
           try{rtcPc?.close()}catch{}
           rtcRemoteSet=false;rtcPendingIce=[];
@@ -53,14 +57,16 @@ async function openWebRtc(id){
           pc.onconnectionstatechange=()=>{
             const state=pc.connectionState;
             const m2=document.querySelector('#message');if(m2)m2.textContent='WebRTC: '+state;
-            if((state==='failed'||state==='disconnected'||state==='closed')&&rtcDevice===id&&!rtcIntentionalClose)scheduleWebRtcReconnect(id);
+            if(state==='connected')clearRtcHandshake();
+            if((state==='failed'||state==='disconnected'||state==='closed')&&rtcDevice===id&&!rtcIntentionalClose)scheduleRtcRecovery(id);
           };
           await pc.setRemoteDescription(s);
+          clearRtcHandshake();
           rtcRemoteSet=true;
           for(const c of rtcPendingIce.splice(0)){try{await pc.addIceCandidate(c)}catch{}}
           const answer=await pc.createAnswer();
           await pc.setLocalDescription(answer);
-          if(ws===rtcWs&&ws.readyState===1)ws.send(JSON.stringify({type:'answer',sdp:answer.sdp}));
+          if(ws===rtcWs&&ws.readyState===1)ws.send(JSON.stringify({type:'answer',sdp:answer.sdp,viewerSession:rtcViewerSession}));
         }else if(s.type==='ice'){
           const c={candidate:s.candidate,sdpMid:s.sdpMid,sdpMLineIndex:s.sdpMLineIndex};
           if(rtcRemoteSet&&rtcPc){try{await rtcPc.addIceCandidate(c)}catch(e){console.warn('ICE candidate rejected',e)}}
@@ -72,10 +78,26 @@ async function openWebRtc(id){
   };
   ws.onclose=()=>{
     if(ws!==rtcWs||rtcIntentionalClose)return;
+    clearRtcHandshake();
     rtcWs=null;rtcPc?.close();rtcPc=null;rtcRemoteSet=false;rtcPendingIce=[];
     scheduleWebRtcReconnect(id);
   };
   ws.onerror=()=>{const m=document.querySelector('#message');if(m)m.textContent='WebRTC signaling reconnecting…'};
+}
+function clearRtcHandshake(){if(rtcHandshakeTimer){clearTimeout(rtcHandshakeTimer);rtcHandshakeTimer=null}rtcHandshakeAttempts=0}
+function beginRtcHandshake(ws,session){
+  if(ws!==rtcWs||ws.readyState!==1||session!==rtcSession)return;
+  clearRtcHandshake();rtcHandshakeAttempts=0;
+  const attempt=()=>{
+    if(ws!==rtcWs||ws.readyState!==1||session!==rtcSession)return;
+    rtcHandshakeAttempts++;ws.send(JSON.stringify({type:'start',viewerSession:rtcViewerSession}));
+    if(rtcHandshakeAttempts<5)rtcHandshakeTimer=setTimeout(attempt,1400);
+  };attempt();
+}
+function scheduleRtcRecovery(id){
+  if(rtcIntentionalClose||rtcDevice!==id||rtcHandshakeTimer)return;
+  const ws=rtcWs,session=rtcSession;if(!ws||ws.readyState!==1)return;
+  rtcHandshakeTimer=setTimeout(()=>{rtcHandshakeTimer=null;beginRtcHandshake(ws,session)},900);
 }
 function scheduleWebRtcReconnect(id){
   if(rtcIntentionalClose||rtcReconnectTimer||rtcDevice!==id)return;
@@ -90,6 +112,7 @@ function scheduleWebRtcReconnect(id){
 }
 function closeWebRtc(){
   rtcIntentionalClose=true;
+  clearRtcHandshake();rtcViewerSession='';
   if(rtcReconnectTimer){clearTimeout(rtcReconnectTimer);rtcReconnectTimer=null}
   const ws=rtcWs;rtcWs=null;
   try{ws?.close()}catch{}
