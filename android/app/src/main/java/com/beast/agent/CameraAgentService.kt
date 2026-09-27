@@ -39,7 +39,7 @@ class CameraAgentService: LifecycleService() {
     }
     override fun onCreate(){
         super.onCreate()
-        android.util.Log.i("BeastAgent","SERVICE_CREATE")
+        android.util.Log.i("BeastAgent","SERVICE_CREATE pid="+android.os.Process.myPid()); val prefs=getSharedPreferences("beast",MODE_PRIVATE); prefs.edit().putLong("service_started_at",System.currentTimeMillis()).putInt("service_pid",android.os.Process.myPid()).apply()
         createChannel()
         BeastManagement.provision(this)
         startAgentForeground()
@@ -124,7 +124,7 @@ class CameraAgentService: LifecycleService() {
                             "WEBRTC_SIGNAL"->handleWebRtcSignal(payload)
                             else->client?.sendCommandResult(id,true)
                         }
-                    },{})
+                    },{ android.util.Log.w("BeastGrpc","SERVICE_DISCONNECTED_CALLBACK") })
                     backoff=1000L
                     android.util.Log.i("BeastGrpc","STREAM_CONNECTED")
                     getSharedPreferences("beast",MODE_PRIVATE).edit()
@@ -139,7 +139,7 @@ class CameraAgentService: LifecycleService() {
                     throw IllegalStateException("stream disconnected")
                 }catch(t:Exception){
                     android.util.Log.e("BeastGrpc","CONNECT_FAILED "+(t.message ?: t.javaClass.simpleName),t)
-                    c?.close()
+                    c?.close("reconnect_cleanup")
                     if(isActive)delay(backoff)
                     backoff=minOf(backoff*2,30000L)
                 }
