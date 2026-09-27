@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.protobuf")
@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.5.12-oem-background-reliability"
+        versionCode = 18
+        versionName = "0.5.13-transport-diagnostics"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {
@@ -49,5 +49,6 @@ dependencies {
     implementation("androidx.camera:camera-view:1.6.2")
     implementation("io.github.webrtc-sdk:android:150.7871.01")
 }
+
 
 
