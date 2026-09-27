@@ -223,7 +223,11 @@ class WebRtcCameraStreamer(
         track?.dispose();track=null
         source?.dispose();source=null
         surfaceHelper?.dispose();surfaceHelper=null
-        latest.set(null);started=false;activeViewerSession=null;offerPending=false;lastOfferSignal=null;sender=null;mediaSending=true
+        latest.set(null)
+        try{factory?.dispose()}catch(_:Throwable){}
+        factory=null
+        try{egl.release()}catch(_:Throwable){}
+        started=false;activeViewerSession=null;offerPending=false;lastOfferSignal=null;sender=null;mediaSending=true
     }
 }
 
