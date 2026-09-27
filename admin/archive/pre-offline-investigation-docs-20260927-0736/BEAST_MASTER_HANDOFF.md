@@ -1,0 +1,978 @@
+# BEAST MASTER HANDOFF
+
+## 1. Project Identity
+Beast is a control/monitoring chain:
+Admin Panel -> Core Server -> Android Agent -> Core Server -> Admin Panel.
+The camera feature is a module inside Beast, not a standalone camera app.
+Project root: C:\Users\MPEZ\.beast-workspace\chain
+
+README states the intended first milestone includes device enrollment, persistent identity, heartbeat, bidirectional command/event routing, health/status reporting and authenticated transport.
+Monitoring features are intended to be explicit and consent-based.
+
+## 2. Actual Project Layout
+Root:
+C:\Users\MPEZ\.beast-workspace\chain
+
+Important directories:
+- admin\
+- android\
+- server\
+- proto\
+
+Important root files include:
+- README.md
+- BeastStart.ps1
+- BeastStart.vbs
+- beast-server.out.log
+- beast-server.err.log
+- beast-startup.log
+- many camera/debug/repair patch scripts
+
+Android project:
+C:\Users\MPEZ\.beast-workspace\chain\android
+App:
+C:\Users\MPEZ\.beast-workspace\chain\android\app
+
+Server:
+C:\Users\MPEZ\.beast-workspace\chain\server
+
+Admin:
+C:\Users\MPEZ\.beast-workspace\chain\admin
+
+## 3. Android Implementation
+Package/application:
+- namespace: com.beast.agent
+- applicationId: com.beast.agent
+- compileSdk: 36
+- minSdk: 26
+- targetSdk: 36
+- versionCode: 5
+- versionName: 0.5.0-camera
+- Java 21
+- Kotlin JVM toolchain 21
+
+Important Android classes currently present:
+- MainActivity.kt
+- GrpcAgentClient.kt
+- CameraAgentService.kt
+- BeastCompanionService.kt
+- BeastCompanionManager.kt
+- BeastManagement.kt
+- BeastBootReceiver.kt
+- BeastDeviceAdminReceiver.kt
+- QrScannerActivity.kt
+- camera\CameraStreamer.kt
+
+MainActivity is the visible Beast Agent UI. It contains DEVICE, CAMERA MODULE and ENROLLMENT sections.
+It requests Android CAMERA permission when required and handles administrator camera requests with explicit user confirmation unless the device is managed/device-owner.
+
+## 4. Android Dependencies
+Current build.gradle.kts contains:
+- protobuf protoc 4.31.1
+- protoc-gen-grpc-java 1.75.0
+- grpc-okhttp 1.75.0
+- grpc-protobuf-lite 1.75.0
+- grpc-stub 1.75.0
+- protobuf-javalite 4.31.1
+- ZXing core 3.5.3
+- kotlinx-coroutines-android 1.10.2
+- androidx.activity 1.13.0
+- lifecycle-service 2.9.2
+- CameraX camera-camera2/core/lifecycle/view 1.6.2
+
+## 5. Camera Pipeline
+Current intended flow:
+Android CameraX
+ -> CameraStreamer
+ -> JPEG frames
+ -> GrpcAgentClient CommandStream
+ -> Beast server grpc-server.js
+ -> in-memory cameraFrames map
+ -> camera-module.js/admin API
+ -> Beast admin panel.
+
+CameraStreamer uses CameraX Preview + ImageAnalysis and KEEP_ONLY_LATEST.
+The analyzer throttles frame sending to approximately one frame every 150 ms.
+Frames are converted to JPEG and sent with width/height.
+
+The server keeps the latest frame per device in cameraFrames.
+camera-module.js reports:
+- enabled
+- connected
+- permissionGranted
+- permissionCheckedAt
+- active
+- lastFrameAt
+- lastError
+- lastErrorAt
+- width
+- height
+
+It also supports camera start/stop and snapshot operations.
+
+## 6. gRPC / Protobuf
+Shared contract exists at:
+C:\Users\MPEZ\.beast-workspace\chain\server\proto\beast.proto
+and Android generated-source input:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\src\main\proto\beast.proto
+
+DeviceService includes:
+- Enroll
+- Heartbeat
+- CommandStream
+
+AgentMessage oneof includes:
+- heartbeat
+- command_result
+- event
+- camera_frame
+
+CameraFrame contains:
+- device_id
+- jpeg
+- unix_ms
+- width
+- height
+
+The server grpc implementation keeps a stream per device and sends commands through it.
+
+## 7. Server
+Server source:
+C:\Users\MPEZ\.beast-workspace\chain\server\src
+
+Important:
+- server.js
+- grpc-server.js
+- camera-module.js
+- db.js
+- grpc-e2e.js
+- grpc-smoke.js
+- smoke.js
+- tenant-data.json
+- admin-auth.json
+
+package.json:
+name: beast-core-server
+version: 0.1.0
+type: module
+start: node src/server.js
+dependencies include @grpc/grpc-js and @grpc/proto-loader.
+
+There are two server layers:
+1. basic core HTTP server.js on 127.0.0.1:8787 by default;
+2. grpc-server.js, which also serves the authenticated admin HTTP API/UI and gRPC.
+
+The development environment has also used ngrok/cloudflared to expose the gRPC endpoint.
+
+## 8. Admin Panel
+Admin files:
+C:\Users\MPEZ\.beast-workspace\chain\admin\index.html
+C:\Users\MPEZ\.beast-workspace\chain\admin\user.html
+
+grpc-server.js serves the admin UI and authenticated API.
+It has login/session handling, clients/users/devices, enrollment codes, audit logging, camera commands and APK debug download endpoints.
+
+Important current APK endpoints in grpc-server.js:
+GET /api/debug-apk-info
+GET /api/debug-apk
+
+The APK endpoint reads:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\build\outputs\apk\debug\app-debug.apk
+and exposes it as beast-client-latest.apk for an authenticated platform admin.
+
+## 9. Device/Camera State
+Server stores device records in:
+C:\Users\MPEZ\.beast-workspace\chain\server\src\tenant-data.json
+
+Database:
+C:\Users\MPEZ\.beast-workspace\chain\server\data\beast.db
+plus -shm and -wal.
+
+Media directory:
+C:\Users\MPEZ\.beast-workspace\chain\server\data\media
+
+Camera snapshots can be persisted under media\images\<deviceId>.
+
+## 10. Verified Runtime Evidence
+Recent runtime history is important.
+
+The Android camera pipeline produced real frames.
+Historical logs included:
+BeastCamera: FRAME_OK #90 1280x960 jpeg=57838
+BeastCamera: FRAME_OK #120 1280x960 jpeg=57790
+BeastGrpc: SEND_FRAME with observer=true
+BeastGrpc: SEND_HEARTBEAT with observer=true
+BeastGrpc: SEND_EVENT device.info with observer=true
+
+Later server-side diagnostics showed repeated:
+STREAM_DATA <device> [ 'cameraFrame', 'payload' ]
+and:
+CAMERA_RAW <device> true object [ 'deviceId', 'jpeg', 'unixMs', 'width', 'height' ] <~57KB>
+
+This proves the Android-to-gRPC transport was reaching the server with real JPEG camera payloads.
+Do not assume the dashboard presentation is therefore fixed; that was the remaining area being debugged.
+
+## 11. Latest Server Camera Handler
+grpc-server.js currently contains a cameraFrame handler that:
+- receives m.cameraFrame
+- converts jpeg to Buffer
+- stores the latest frame in cameraFrames
+- records width/height/unixMs/receivedAt
+- clears camera errors
+- updates device lastSeen
+- persists tenant state
+- logs FRAME_RECEIVED
+- catches and logs FRAME_HANDLER_ERROR
+
+Recent debugging patches were created around frame handling because the server was seeing raw cameraFrame messages but the visible panel still needed verification.
+
+## 12. Camera Permission / Consent Model
+MainActivity explicitly requests Android CAMERA permission.
+For a remote camera command:
+- if permission is absent, it prompts the user to grant Android camera access;
+- after permission, the pending command can be confirmed;
+- there is an additional Beast camera remote-consent preference;
+- managed/device-owner flow can avoid repeated user confirmation according to the current implementation.
+
+The panel must distinguish:
+- Android permission state
+- Beast consent/approval state
+- connected stream
+- active live frame state
+- last frame/error.
+
+Do not reduce the camera UI to only a generic "request camera" button.
+
+## 13. Latest Build
+A clean build was performed from the real Beast Android project.
+
+Command:
+gradle clean assembleDebug --no-daemon
+
+Result:
+BUILD SUCCESSFUL in 35s
+43 actionable tasks: 20 executed, 23 from cache.
+
+APK:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\build\outputs\apk\debug\app-debug.apk
+
+Verified size:
+8,948,863 bytes.
+
+A copied desktop build also existed at:
+C:\Users\MPEZ\Desktop\Beast-clean-debug.apk
+
+The clean-build log is:
+C:\Users\MPEZ\.beast-workspace\chain\android\clean-build-recovery.log
+
+## 14. Server Runtime Ports
+A recent verified port check showed gRPC listening on:
+0.0.0.0:50051
+and the development/admin HTTP server on:
+127.0.0.1:8787
+
+The project has also used an exposed gRPC endpoint in Android configuration:
+0.tcp.in.ngrok.io:18654
+
+MainActivity currently contains:
+SERVER_HOST = 0.tcp.in.ngrok.io
+SERVER_PORT = 18654
+SERVER_TLS = false
+
+Verify live connectivity before changing these values.
+
+## 15. Latest Debugging Situation
+The core transport is much further along than the visible panel suggested.
+Real frames were being produced and received as cameraFrame messages.
+The remaining task was to make the Beast panel accurately represent the camera state and actually display/use the received frame rather than appearing stuck around permission/request state.
+
+The correct debugging strategy is:
+1. inspect current admin HTML and grpc-server APIs;
+2. verify the authenticated device page calls camera status/snapshot/live endpoints;
+3. verify the latest frame is accessible from the server;
+4. verify browser-side rendering receives the frame;
+5. only then modify UI/server code;
+6. rebuild only the Android app if Android code changes;
+7. restart server after server changes;
+8. test end-to-end again.
+
+Do not rewrite the entire Beast architecture.
+
+## 16. Important Patch/Repair History
+The root and android directories contain many historical patch scripts. Important examples include:
+- patch-camera-consent.js
+- patch-camera-consent2.js
+- patch-camera-error-server.js
+- patch-camera-info.js
+- patch-camera-stop-main.js
+- patch-camera-watchdog.js
+- patch-client-errors.js
+- patch-client-sendlogs.js
+- patch-frame-debug.js
+- patch-frame-handler.js
+- patch-grpc-logs.js
+- patch-ready-stream.js
+- patch-serialize-grpc.js
+- repair-camera-newlines.js
+- repair-camera-package.js
+- repair-frame-handler.js
+- repair-main.js
+- fix-grpc-observer.js
+- fix-grpc-methods.js
+- replace-commandstream.cjs
+
+These are historical tooling. Do not blindly rerun them. Inspect current source first.
+
+## 17. Important Project Decisions
+- Beast is one project.
+- Camera is a Beast module.
+- Existing implementation must be preserved and repaired rather than replaced wholesale.
+- Actual files/logs are the source of truth.
+- Build/test/debug repeatedly instead of assuming a fix worked.
+- Do not ask the user to repeat project information that can be recovered from the workspace/history.
+- Do not confuse the Beast dashboard with the ChatGPT attachment panel.
+- APK generation and APK presentation/download are separate concerns.
+
+## 18. APK / Artifact Management
+The current Beast server already has authenticated debug APK endpoints:
+- /api/debug-apk-info
+- /api/debug-apk
+
+The server serves the latest debug APK from the Android build output and names the download:
+beast-client-latest.apk
+
+This is the correct Beast-panel-side mechanism for making the current APK available through the Beast admin panel.
+The ChatGPT conversation's own file attachment panel is a separate platform capability and is not the same thing as the Beast admin panel.
+
+## 19. Important Historical Tool Evidence
+The previous Beast work used the Windows development machine:
+D5-112468
+device ID:
+3a13a29b-3da8-4169-b597-ea9bbcffe212
+
+The workspace and recent tool history confirmed:
+- actual Android source files exist;
+- actual server source exists;
+- actual admin panel exists;
+- clean APK exists;
+- server was running;
+- camera frames were being sent;
+- server was receiving cameraFrame messages.
+
+## 20. Known Current Risks / Unknowns
+Do not claim the camera dashboard is fully fixed solely because frames reach gRPC.
+The exact browser-side live-frame rendering path must still be verified against the current admin HTML and API routes.
+Also verify the currently running server process is using the current grpc-server.js after the latest patches.
+Avoid assuming an old process is current.
+
+## 21. Exact Next Action
+Continue from the existing Beast project.
+
+First inspect:
+- admin\index.html
+- admin\user.html
+- current grpc-server.js camera/admin routes
+- current camera-module.js
+
+Trace exactly how the panel gets camera status/frame data.
+Then test the live endpoint against the current cameraFrames state.
+If the server has the frame but the UI does not display it, fix the panel path/UI rather than changing Android camera capture.
+
+Only after the panel path is confirmed should another Android build be considered.
+
+## 22. Canonical Files
+Canonical project root:
+C:\Users\MPEZ\.beast-workspace\chain
+
+Canonical Android build:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\build.gradle.kts
+
+Canonical Android camera:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\src\main\java\com\beast\agent\camera\CameraStreamer.kt
+
+Canonical Android camera service:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\src\main\java\com\beast\agent\CameraAgentService.kt
+
+Canonical gRPC client:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\src\main\java\com\beast\agent\GrpcAgentClient.kt
+
+Canonical server gRPC:
+C:\Users\MPEZ\.beast-workspace\chain\server\src\grpc-server.js
+
+Canonical camera module:
+C:\Users\MPEZ\.beast-workspace\chain\server\src\camera-module.js
+
+Canonical admin:
+C:\Users\MPEZ\.beast-workspace\chain\admin
+
+Canonical database:
+C:\Users\MPEZ\.beast-workspace\chain\server\data\beast.db
+
+Canonical latest debug APK:
+C:\Users\MPEZ\.beast-workspace\chain\android\app\build\outputs\apk\debug\app-debug.apk
+
+## 23. Continuity Instructions
+This document is the persistent Beast continuity handoff.
+
+The next Beast ChatGPT must inspect this file and the actual workspace before asking the user to repeat anything.
+
+Do not restart Beast.
+Do not recreate the project.
+Do not assume the camera is broken on Android merely because the panel is wrong.
+Use the verified evidence: Android was producing JPEG frames and the server was receiving cameraFrame messages.
+Continue from the panel/frame-display debugging state.
+
+THIS IS THE STATE THE NEXT BEAST CHAT SHOULD START FROM.
+
+
+
+## 24. WebRTC Camera Architecture (2026-09-26)
+Live camera is being migrated from JPEG-over-gRPC display to WebRTC media transport.
+
+Final intended flow:
+Admin/User Panel <-> authenticated WebSocket signaling bridge <-> Beast Server <-> gRPC CommandStream <-> Android WebRTC peer
+Android Camera2Capturer -> WebRTC VideoTrack -> SRTP/ICE -> browser <video>.
+
+gRPC remains the fundamental Beast device/control/signaling transport. WebRTC carries media only.
+Browser signaling is bridged through the Beast HTTP server because normal browsers do not natively consume Beast's native gRPC stream.
+
+Android WebRTC source:
+android\app\src\main\java\com\beast\agent\camera\WebRtcCameraStreamer.kt
+Dependency:
+io.github.webrtc-sdk:android:150.7871.01
+Capture target: 1280x720 at 30 FPS.
+Current STUN: stun:stun.l.google.com:19302 (development). Production should add controlled STUN/TURN infrastructure.
+
+Snapshots remain JPEG assets. The WebRTC sink periodically refreshes the latest JPEG used by the snapshot endpoint, while live media does not pass through the server.
+
+## 25. WebRTC Signaling Contract
+Browser connects to /ws/camera/<deviceId> using the authenticated Beast session cookie.
+Server forwards browser start/answer/ICE messages to Android through gRPC command type WEBRTC_SIGNAL.
+Android sends SDP/ICE back as the existing gRPC Event type webrtc.signal.
+Android sends camera.webrtc.ready when the WebRTC camera peer is initialized.
+Server forwards the ready event to the browser, which then requests the Android SDP offer.
+
+Current server implementation:
+server\src\grpc-server.js
+server dependency: ws
+camera state is exposed through camera-module.js and cameraWebRtcActive.
+
+Current APK build after WebRTC integration:
+android\app\build\outputs\apk\debug\app-debug.apk
+Desktop copy:
+C:\Users\MPEZ\Desktop\Beast-webrtc-debug.apk
+
+Build verification:
+gradle assembleDebug --no-daemon -> BUILD SUCCESSFUL
+APK size verified: 57,338,422 bytes.
+
+Important: end-to-end WebRTC media has not yet been verified against a newly installed APK on the phone. The next test must install this build, start an explicit camera session, and verify SDP offer/answer, ICE connectivity, browser video frames, latency, and snapshot freshness.
+
+
+## 26. WebRTC Test Runtime + APK Size Fix (2026-09-26)
+The first WebRTC APK appeared offline in the panel because the Android client was hardcoded to the old ngrok gRPC endpoint 0.tcp.in.ngrok.io:18654, while no ngrok tunnel was running on the PC. A temporary tunnel was created, then a fresh runtime was started on separate ports so the new WebRTC server code could run without killing the existing protected process.
+
+New development runtime:
+- Admin HTTP: 127.0.0.1:8788
+- gRPC: 0.0.0.0:50052
+- Cloudflare panel tunnel: https://cookbook-milwaukee-twelve-continuous.trycloudflare.com
+- Current ngrok gRPC endpoint: 0.tcp.in.ngrok.io:25961
+- Android MainActivity and test-camera settings now point to port 25961.
+
+The new runtime is confirmed READY for both admin HTTP and gRPC and contains the WebRTC signaling changes.
+
+APK size optimization:
+- WebRTC universal APK was 57,338,422 bytes because native WebRTC libraries for arm64-v8a, armeabi-v7a, x86 and x86_64 were bundled.
+- For the current TECNO LK7k test device, defaultConfig now filters to arm64-v8a only.
+- New APK: android\\app\\build\\outputs\\apk\\debug\\app-debug.apk
+- New APK size: 21,325,604 bytes (~21.3 MB), a major reduction.
+- Desktop copy: C:\\Users\\MPEZ\\Desktop\\Beast-webrtc-debug.apk
+- Verified native libraries are only under lib/arm64-v8a/.
+
+Important: this is a development tunnel/runtime. The ngrok TCP port is ephemeral. Before treating the client as a stable build, replace the hardcoded tunnel endpoint with a stable production endpoint/configuration and keep ABI-specific packaging for direct APK distribution. WebRTC end-to-end media still needs phone installation/testing.
+
+
+## 27. Offline Fix — CameraAgentService Endpoint Mismatch (2026-09-26)
+The v6 APK still showed the enrolled TECNO device as offline. Root cause was confirmed in source: MainActivity had been changed to the new ngrok gRPC port 25961, but the actual long-running CameraAgentService (the component that maintains the persistent command stream after enrollment) still had its fallback constants at 0.tcp.in.ngrok.io:18654. Since enrolled devices start CameraAgentService, the phone was attempting the dead old endpoint and the new Beast runtime saw no device stream.
+
+Fix:
+- CameraAgentService fallback HOST remains 0.tcp.in.ngrok.io.
+- CameraAgentService fallback PORT changed 18654 -> 25961.
+- versionCode 7, versionName 0.5.2-webrtc.
+- arm64-only ABI remains enabled.
+- Build: BUILD SUCCESSFUL in 33s.
+- APK: android\\app\\build\\outputs\\apk\\debug\\app-debug.apk
+- APK size: 21,285,588 bytes (~20.3 MiB).
+- Desktop copy refreshed: C:\\Users\\MPEZ\\Desktop\\Beast-webrtc-debug.apk
+
+The active development gRPC tunnel is 0.tcp.in.ngrok.io:25961 -> local 50052, and the new Beast runtime is 127.0.0.1:8788 for admin plus 0.0.0.0:50052 for gRPC. The next phone test must install this v7 APK; no source-side camera/WebRTC rebuild is needed for this offline issue.
+
+
+## 28. WebRTC Reconnect + Live Camera Controls (2026-09-26)
+User testing confirmed the first WebRTC session could show live video, but reopening the camera view after closing the panel viewer did not restore video even though the Android camera indicator showed the camera remained active.
+
+Root cause: the server WebSocket close handler was incorrectly setting cameraWebRtcActive=false when only the browser viewer disconnected. The Android WebRTC camera session was still active. The server now preserves WebRTC-active state across browser viewer reconnects, stores the latest camera.webrtc.ready details, and sends camera_ready immediately to a newly connected authorized viewer. Android emits camera.webrtc.stopped when the camera session actually stops.
+
+New live controls:
+- Back / Front camera switching from the viewer.
+- Zoom 1x to 3x using viewer-side video scaling plus +/- and slider controls.
+- Fullscreen viewer.
+- Snapshot button directly inside the live viewer.
+- Existing snapshot API remains the source for saved snapshots.
+
+Android WebRTC now supports CameraVideoCapturer.switchCamera with explicit requested facing state.
+Server WebSocket accepts switch_camera and forwards it through the existing gRPC WEBRTC_SIGNAL command path.
+
+New development runtime:
+- Admin HTTP: 127.0.0.1:8789
+- gRPC: 0.0.0.0:50053
+- gRPC ngrok endpoint: 0.tcp.in.ngrok.io:28682
+- Cloudflare panel: https://ebook-liz-sheffield-viewers.trycloudflare.com
+- Cloudflare tunnel verified HTTP 200.
+
+Android build:
+- versionCode 8
+- versionName 0.5.3-webrtc-controls
+- arm64-v8a only
+- APK: android\\app\\build\\outputs\\apk\\debug\\app-debug.apk
+- APK size: 21,285,596 bytes (~20.3 MiB)
+- Build verified BUILD SUCCESSFUL in 47s.
+- Desktop copy refreshed: C:\\Users\\MPEZ\\Desktop\\Beast-webrtc-debug.apk
+
+Required next test: install v0.5.3-webrtc-controls, open the new panel, start camera once, close/reopen the device viewer without stopping the camera, verify WebRTC reconnect, then test Back/Front, zoom, fullscreen and Snapshot.
+
+
+## 29. Permanent Android Endpoint Stability Fix (2026-09-26)
+A repeated offline condition after new APK builds was traced to transport endpoint drift, not the camera/WebRTC implementation.
+
+Root cause:
+- Android stores server_host/server_port in SharedPreferences.
+- Earlier development builds were pointed at different temporary ngrok TCP ports (for example 25961 and 28682) while different Beast server instances were running on different local ports.
+- Installing a new build did not automatically migrate an already-enrolled device's persisted endpoint, so the phone could report "Connected to Beast Core" while connected to a different Beast server instance than the panel was reading.
+- The panel then correctly showed that device as offline because its canonical server had no active gRPC command stream for the device.
+
+Permanent code fix:
+- Added android/app/src/main/java/com/beast/agent/BeastServerConfig.kt as the single source of truth for the Beast Core endpoint.
+- Current canonical development endpoint: 0.tcp.in.ngrok.io:28682 -> local gRPC 50053.
+- Added CONFIG_VERSION=3 endpoint migration.
+- MainActivity now migrates persisted server_host/server_port/server_tls whenever the endpoint config version changes, before starting the agent service.
+- CameraAgentService uses BeastServerConfig instead of its own duplicated host/port constants.
+- Enrollment/test connections also use BeastServerConfig.
+- Ordinary APK builds must no longer change the endpoint. A transport change is an explicit endpoint migration.
+- Version: 0.5.4-stable-endpoint, versionCode 9.
+
+Canonical runtime currently running for this fix:
+- Admin HTTP 127.0.0.1:8789
+- gRPC 0.0.0.0:50053
+- ngrok TCP 0.tcp.in.ngrok.io:28682 -> 50053
+- Panel Quick Tunnel: https://ebook-liz-sheffield-viewers.trycloudflare.com
+
+Build verification:
+- BUILD SUCCESSFUL in 44s.
+- APK: android\\app\\build\\outputs\\apk\\debug\\app-debug.apk
+- APK size: 21,285,592 bytes.
+- Desktop copy refreshed: C:\\Users\\MPEZ\\Desktop\\Beast-webrtc-debug.apk
+
+Important infrastructure note:
+- The current ngrok TCP endpoint is a development endpoint. It remains stable while that tunnel process remains alive, but a future ngrok tunnel restart can allocate a different public port.
+- The actual production-grade permanent solution is a stable server hostname/tunnel rather than a Quick Tunnel/ephemeral TCP endpoint. Cloudflare's current documentation says Quick Tunnels generate random trycloudflare.com hostnames and are intended for development, while stable named tunnels require a domain; Cloudflare's current public-hostname documentation also notes public gRPC hostname deployment is not currently supported. Therefore the code now prevents APK-build drift, while permanent deployment still needs a stable gRPC transport endpoint.
+
+Next test:
+1. Install 0.5.4-stable-endpoint from the panel.
+2. Open Beast Agent once so endpoint migration v3 executes.
+3. Confirm the phone still says Connected to Beast Core.
+4. Refresh the panel device list; the device should appear online against the same 50053 server.
+5. Then test camera reconnect and the new controls.
+
+## 30. Endpoint Fix Hardened in Long-Lived Android Service (2026-09-26)
+
+- The offline panel state was traced to a real lifecycle gap in the previous endpoint fix.
+- MainActivity migrated SharedPreferences to `0.tcp.in.ngrok.io:28682`, but the long-lived `CameraAgentService` could already be running after an APK update and therefore did not necessarily execute MainActivity migration before reconnecting.
+- `CameraAgentService.connect()` is now hardened to write the canonical `BeastServerConfig` endpoint into SharedPreferences immediately before opening the gRPC stream.
+- This removes the dependency on the Activity being opened after an APK update.
+- `GrpcAgentClient` version reporting was also corrected to `0.5.4` for enrollment, heartbeat, and device-info metadata. Previous stale values were `0.5.3` / `0.5.0`.
+- New build completed successfully with APK size `21,326,368` bytes and timestamp `2026-09-26 20:29:03`.
+- APK copied to `C:\Users\MPEZ\Desktop\Beast-webrtc-debug.apk`.
+- Canonical development transport remains `0.tcp.in.ngrok.io:28682 -> 127.0.0.1:50053`.
+- Existing old runtimes still present during debugging: server `50051`, server `50052`, and new server `50053`; do not treat the old runtimes as the canonical Beast Core.
+- Required validation: install the newly built APK, open Beast Agent once, confirm the panel changes from offline to online, then test camera/WebRTC. The app's service itself now enforces the endpoint even if MainActivity is not opened.
+## 31. WebRTC Viewer Reconnect Hardening + APK 0.5.5 (2026-09-26)
+
+- Reproduced/diagnosed the intermittent second-open video failure path: Android kept the camera capture alive but reused the previous browser PeerConnection after the viewer disconnected.
+- WebRtcCameraStreamer now creates a fresh PeerConnection for every viewer `start` signal while preserving the active camera capture/track.
+- Admin user portal now reconnects WebSocket/WebRTC automatically after signaling or peer disconnection when the device and camera are still active.
+- Browser signaling uses the current socket instance checks so stale sockets cannot send answers/ICE into a newer viewer session.
+- Video playback now explicitly retries `play()` after metadata and connection-state failures schedule a reconnect.
+- Camera controls remain Back/Front, Snapshot, 1x, +/- zoom, slider 1-3x, and Fullscreen.
+- Android version bumped to `0.5.5-webrtc-reconnect`, versionCode 10.
+- Build succeeded at 20:43:38 with APK size `21,285,600` bytes.
+- APK copied to `C:\Users\MPEZ\Desktop\Beast-webrtc-debug.apk` and is served by `/api/debug-apk`.
+- Local panel verification confirmed `/user.html` contains the WebRTC reconnect logic.
+- Canonical Beast Core remains 50053 and panel remains 8789; old 50051/8787 runtime was terminated during this debugging session.
+- Endpoint enforcement in CameraAgentService remains active, so the Android service writes the canonical endpoint before each gRPC connection cycle.
+- Next validation: install 0.5.5, verify panel stays Online, start camera, close/reopen viewer multiple times, then test Back/Front, Snapshot, zoom and Fullscreen.
+
+## 32. Reliable WebRTC Camera + Media UI Fix (2026-09-26)
+
+User testing of v0.5.5 found three concrete problems: live video worked on the first session but could fail after stop/reopen while the Android camera indicator remained active; Back/Front button active state could lag or jump incorrectly; and snapshots were being appended directly into the live viewer instead of being organized as media.
+
+Root causes/fixes:
+- Browser ICE candidates could arrive before the offer was applied. user.html now buffers remote ICE candidates until setRemoteDescription succeeds, then flushes them into the new RTCPeerConnection.
+- Browser viewer sessions now have a local session generation guard so stale WebSocket messages cannot affect a newer viewer session.
+- camera.webrtc.ready is now emitted by Android only after the first WebRTC camera frame, instead of immediately after starting capture. This prevents the browser from negotiating before the camera is actually producing frames.
+- Camera switch acknowledgements now use a dedicated camera.webrtc.camera_switched event. A switch no longer reuses camera.webrtc.ready, so switching cannot accidentally trigger a second viewer start/offer cycle.
+- The panel Back/Front buttons now use explicit active state driven by the confirmed camera-facing event.
+- The 3-second device refresh no longer overwrites live WebRTC status messages while a viewer session is active.
+- Snapshot results are no longer inserted into the live viewer. A dedicated Media button opens a saved-snapshot list with one row per photo; selecting a row opens the full image in a modal viewer.
+- Existing server GET /api/device/:id/camera/snapshots and /api/media/:id routes are now used by the Media UI.
+
+Current source changes:
+- admin\\user.html: WebRTC ICE buffering/session guard, camera button state, media list/modal, snapshot UI cleanup.
+- android\\app\\src\\main\\java\\com\\beast\\agent\\CameraAgentService.kt: first-frame ready event and camera-switched event.
+- server\\src\\grpc-server.js: camera.webrtc.camera_switched forwarding and state persistence.
+
+New Android build:
+- versionCode 11
+- versionName 0.5.6-webrtc-reliable-camera
+- APK: android\\app\\build\\outputs\\apk\\debug\\app-debug.apk
+- APK size: 21,285,600 bytes
+- Desktop copy: C:\\Users\\MPEZ\\Desktop\\Beast-webrtc-debug.apk
+- BUILD SUCCESSFUL in 46s.
+
+Current development runtime:
+- Admin HTTP: 127.0.0.1:8789
+- gRPC: 0.0.0.0:50053
+- Canonical Android gRPC endpoint: 0.tcp.in.ngrok.io:28682 -> 50053
+- Current Cloudflare quick panel tunnel for port 8789: https://ebook-liz-sheffield-viewers.trycloudflare.com
+
+Server source syntax check passed with node --check after the changes. The server was restarted on the current 8789/50053 runtime after the source changes.
+
+Required end-to-end test for v0.5.6:
+1. Install v0.5.6 on the test phone.
+2. Open the current panel and start the camera.
+3. Verify live video appears after first-frame readiness.
+4. Stop camera, wait for the camera indicator to disappear, start again, and verify live video returns.
+5. Repeat open/close/reopen viewer multiple times without reinstalling.
+6. Switch Back -> Front -> Back and verify the blue active state follows the confirmed physical camera.
+7. Test 1x, +, -, slider, and fullscreen without visible UI lag or state jumps.
+8. Take several snapshots; confirm they do not appear in the live viewer.
+9. Open Media; confirm each saved photo appears as a separate row and opens as the actual full image.
+10. Check server logs and camera state if any live session fails; do not assume snapshot success means WebRTC is healthy.
+
+
+Startup hardening added after this camera fix:
+- BeastStart.ps1 had a malformed historical ngrok block containing literal escape text and empty command arguments.
+- That block was replaced with a valid guard that deliberately does not create a new ephemeral ngrok TCP tunnel, because a new port would break the canonical Android endpoint.
+- BeastStart.ps1 now starts/keeps the 8789 admin server and Cloudflare tunnel, while preserving an already-running canonical ngrok 28682 gRPC tunnel.
+- GrpcAgentClient enrollment/heartbeat/device-info version reporting is now 0.5.6.
+- The v0.5.6 APK was rebuilt after this version-reporting change and the APK timestamp advanced to 2026-09-26 21:11:50; size remains 21,285,600 bytes.
+
+
+## 33. Continuity + Backup Infrastructure (2026-09-26)
+
+A dedicated continuation/recovery system was added so a new ChatGPT session can recover Beast without restarting the project.
+
+New files:
+- BEAST_CONTINUATION_PROMPT.md — 639-line operational continuation prompt covering architecture, current runtime, exact paths, WebRTC, camera behavior, debugging method, build/signing tools, startup behavior, testing and tool roles.
+- BEAST_BACKUP_RECOVERY.md — source/state/secret backup architecture, new-PC recovery procedure, APK signing recovery, GitHub/private-repository plan and live-backup procedure.
+- .gitignore — initial safe source-repository exclusions for build output, APKs, logs, databases, media, secrets and keystores.
+- BeastAutoBackup.ps1 — prepared scheduled Git commit/push script. It intentionally does nothing until Git is installed and the local repository/remote are initialized.
+
+Current backup status:
+- Git is NOT installed/available in PATH on the development PC yet.
+- Therefore a live GitHub backup is NOT active yet.
+- The recommended permanent solution is a private GitHub repository for source/documentation plus a separate encrypted backup for release keystore, credentials, database/state and private media.
+- After Git installation and private-repository creation, configure BeastAutoBackup.ps1 in Windows Task Scheduler every 10-15 minutes.
+
+Signing documentation:
+- Current Beast build is debug-signed only; no custom release signingConfig exists yet.
+- keytool is available from the installed Microsoft JDK.
+- Android SDK Build Tools provide apksigner and zipalign for the future release-signing pipeline.
+- Release keystore must never be committed to Git and must have at least two encrypted backups.
+
+Current Android build environment observed:
+- Gradle 8.14.2
+- Microsoft OpenJDK 17.0.20.1 system installation
+- Android project Java/Kotlin toolchain 21
+- Android SDK Build Tools 35.0.0 and 36.1.0 installed
+- compileSdk/targetSdk 36, minSdk 26, arm64-v8a
+
+The next Beast collaborator must read BEAST_CONTINUATION_PROMPT.md and BEAST_BACKUP_RECOVERY.md before asking the user to repeat project information.
+
+## 2026-09-26 CONTINUITY CHECKPOINT — BACKUP CHAT HANDOFF
+
+The user now has a separate backup ChatGPT conversation for Beast continuity. This workspace remains the authoritative source of truth.
+
+Before ending any Beast work session:
+1. Save the actual code/config changes in the workspace.
+2. Update BEAST_CONTINUATION_PROMPT.md with the latest verified state and exact stopping point.
+3. Update BEAST_MASTER_HANDOFF.md with significant progress, tests, unresolved issues, and next action.
+4. Update BEAST_BACKUP_RECOVERY.md when backup/build/recovery infrastructure changes.
+5. Confirm the automatic Git backup has committed/pushed the latest source and documentation.
+6. Do not claim the backup is current until Git status/history/remote state or the backup log provides evidence.
+
+If another ChatGPT session takes over, it should read the latest versions of these documents and inspect the workspace/Git state before doing work. It must continue from the actual stopping point rather than restarting Beast.
+
+Current known development checkpoint:
+- Beast architecture remains Admin Panel -> Core Server -> Android Agent -> Core Server -> Admin Panel.
+- Camera remains a Beast module, not the whole project.
+- gRPC remains the control/signaling transport; WebRTC carries live camera media.
+- Android versionCode 11 / versionName 0.5.6-webrtc-reliable-camera is the documented current Android source state.
+- Canonical Android endpoint is 0.tcp.in.ngrok.io:28682 -> local gRPC 50053.
+- Current known WebRTC investigation endpoint is final browser/panel visual playback verification; do not rebuild camera capture blindly.
+- Private GitHub repository is abhishek871880/beast on main.
+- Automatic live source/documentation backup is configured through BeastLiveBackup.ps1 and the Windows Startup launcher.
+- Build artifacts, APKs, logs, databases/media, credentials/tokens, and keystores remain excluded from normal Git source backup.
+
+Resume command for a future ChatGPT:
+"Continue Beast from the latest state. Read the continuation and handoff files, inspect Git/runtime, and tell me exactly where the previous session stopped before changing anything."
+
+
+## 2026-09-26 23:20:13 +05:30 — WEBRTC RELIABILITY / PANEL UI CHECKPOINT
+
+Latest development work:
+- Investigated the repeated live-camera failure after the first successful WebRTC session.
+- Server WebRTC signaling now has explicit viewer-session tracking per device.
+- A new browser WebSocket replaces/ closes the previous viewer socket for the same device.
+- start creates/refreshes a viewer session; answer/ICE/switch messages are validated against the active viewer session.
+- Android WebRTC signals forwarded by the server are tagged with the current viewer session.
+- Server clears the viewer session when the camera stops or the viewer socket closes.
+- Admin panel now creates a viewer session and has a bounded WebRTC negotiation retry/ recovery loop instead of a single start attempt.
+- Browser clears the negotiation watchdog after remote SDP is accepted or the peer reaches connected.
+- WebRTC reconnect/recovery no longer blindly rebuilds the whole Beast camera module.
+- Admin /user.html is explicitly served with no-store/no-cache headers so the old cached portal cannot mask the current UI.
+- Current served panel was verified HTTP 200 and contains the Media control, WebRTC handshake logic, viewerSession logic, and tactile button styling.
+- Camera controls now have hover/pressed/active visual feedback and smoother transitions.
+- General panel buttons also have tactile pressed feedback.
+- BeastStart.ps1 was corrected so a server started by the startup script receives the canonical ADMIN_PORT=8789 and GRPC_ADDR=0.0.0.0:50053 environment instead of silently falling back to historical 8787/50051.
+- Current server syntax check passed.
+- Current admin JavaScript syntax check passed.
+- Current runtime is listening on 127.0.0.1:8789 and 0.0.0.0:50053.
+- Current Beast server error log is empty at this checkpoint.
+- No Android source change was required for this server/admin reliability pass, so the existing versionCode 11 / versionName 0.5.6-webrtc-reliable-camera APK remains the current Android artifact.
+- Final phone/browser WebRTC playback still requires real user-side interaction; do not claim the repeated live session is fixed until start -> stop -> start -> live has been exercised on the actual phone/panel.
+
+NEXT TEST:
+1. Hard-refresh/reopen the current panel URL.
+2. Confirm Media is visible.
+3. Start camera and confirm live video.
+4. Stop and wait for the camera status to leave Live streaming.
+5. Start again.
+6. Repeat start/stop at least 3 times.
+7. Test Back -> Front -> Back.
+8. Test Snapshot -> Media -> open full image.
+9. Verify pressed/active button feedback feels consistent.
+10. If any WebRTC attempt fails, inspect the current server logs and browser signaling state before changing Android capture code.
+
+CONTINUITY RULE:
+Update this checkpoint and the master/backup/new-chat documents after each significant debugging step. Verify Git/live-backup state before ending the session.
+
+
+## 2026-09-26 — Canonical panel/tunnel checkpoint
+- Canonical public Beast Quick Tunnel remains: https://ebook-liz-sheffield-viewers.trycloudflare.com
+- Canonical user camera panel is /user.html; root / is the platform-admin Beast Control panel by design.
+- Verified live /user.html returns HTTP 200 and contains Media UI, WebRTC handshake/recovery, and viewer-session logic.
+- Old field-viewers.trycloudflare.com was tested and no longer resolves.
+- BeastStart.ps1 was hardened to keep exactly one canonical Cloudflare tunnel and clean stale cloudflared processes before starting a replacement.
+- Current local Beast runtime remains Admin 8789 / gRPC 50053.
+- Do not claim the camera/WebRTC reliability issue is fixed until the current /user.html is tested from the real phone/browser.
+- Next real-device test: open canonical /user.html, verify Media is visible, then test Start -> live video -> Stop -> Start repeatedly, Back/Front switching, Snapshot -> Media, and tactile controls.
+
+
+## 2026-09-27 — SINGLE CANONICAL PANEL
+- Beast testing is now standardized to ONE public URL only: https://ebook-liz-sheffield-viewers.trycloudflare.com/
+- Root `/` now serves the canonical combined Beast Control Panel based on the latest camera/user UI.
+- The canonical panel includes device control, camera, WebRTC live viewer, snapshot, Media, camera controls, and Download latest APK.
+- Platform-admin sessions are supported directly by the canonical panel; no separate user panel is needed for testing.
+- `/user.html` is retired and returns HTTP 410. Do not use it.
+- Old `field-viewers.trycloudflare.com` tunnel was verified dead.
+- Old admin index is no longer served at `/`; root is the only public panel route for testing.
+- Canonical server runtime is `server/src/grpc-server-canonical.js`, Admin 8789, gRPC 50053. BeastStart.ps1 now launches the canonical server.
+- Latest APK on server: 21,285,600 bytes, built 2026-09-26 21:11:50. Download is exposed through the canonical panel after authentication.
+- Public root verified HTTP 200 and contains canonical panel, Media, WebRTC handshake, and APK download UI.
+- Do not claim camera reliability fixed until the phone is updated to the latest APK and the single canonical panel is tested.
+
+## Checkpoint 2026-09-27 00:50 +05:30 — Canonical camera panel source fixed
+- Root cause found: server was serving admin/index.html, but index.html was an older camera UI implementation missing viewerSession/bounded WebRTC handshake/Media implementation.
+- admin/canonical.html contained the newer WebRTC reliability + Media implementation.
+- Replaced admin/index.html with canonical.html; SHA-256 now C421DD8FD527BCFBDECFDB373A21F118D16B66DDFFBB42FBF88CE0EB75185852.
+- Restarted Beast Core on canonical 8789/50053.
+- Verified public ngrok panel HTTP 200 and that served HTML contains viewerSession, beginRtcHandshake, Media, switch_camera, crypto.randomUUID.
+- The Android agent was already producing cameraFrame traffic and WebRTC signaling, so the immediate mismatch was the stale browser panel, not absence of camera capture.
+- Do not claim WebRTC fully proven until user tests the newly served canonical panel.
+
+
+## Checkpoint 2026-09-27 — Canonical panel and server ops cleanup
+- Root cause of User Portal confusion: admin/index.html had been replaced with admin/canonical.html, which is the user portal. This was corrected: admin/index.html is now the actual Beast Admin panel and contains the updated WebRTC reliability code and camera Media UI.
+- Old panel copies moved under admin/archive; user.html remains a deliberate retired-panel page and is not the canonical panel.
+- Cloudflare Quick Tunnel is disabled for Beast panel to eliminate URL/panel confusion. Current canonical public panel tunnel is ngrok HTTP -> 127.0.0.1:8789. gRPC remains ngrok TCP -> 50053.
+- Server operations reorganized under server/ops: start scripts, tunnel binaries/material, server/tunnel/test logs, active tools, and archived repair scripts.
+- server/ops/README.md documents the layout and restart procedure.
+- Verified public root currently returns title Beast Admin, contains Beast Control, viewerSession and Media/WebRTC code; /user.html returns the retired page.
+- Do not claim live WebRTC fully proven until the user tests the corrected Beast Admin panel.
+
+
+
+### 2026-09-27 WebRTC refresh bug checkpoint
+- Reproduced/diagnosed the remaining live-camera refresh failure.
+- Root cause: a newly opened admin WebSocket was receiving the previous viewerSession in camera_ready, and admin/index.html was overwriting its freshly generated viewer session with that stale session. Android intentionally ignores a repeated start for the same completed viewer session, so after browser refresh the phone camera remained active but no new offer/track negotiation occurred.
+- Fix applied: admin no longer adopts viewerSession from camera_ready; server no longer sends the previous viewerSession in camera_ready. Each new browser page now starts with a fresh viewerSession and forces a fresh Android peer/offer.
+- Server restarted after patch on HTTP 8789 / gRPC 50053. node --check server/src/grpc-server.js passed.
+- Android APK does not need rebuilding for this server/admin-only fix.
+
+
+### 2026-09-27 WebRTC session/on-off investigation checkpoint
+- User reports the refresh/session patch is still failing: first live session works, second activation does not. This means viewer-session handling is still not robust across camera OFF/ON cycles and must be treated as a state-machine problem rather than a retry-only problem.
+- New requested UX/architecture direction: camera module should have an explicit persistent ON/OFF control; the live-screen container must remain visible at all times even when streaming is inactive/reconnecting; Media must remain available independently of live streaming state.
+- Next debugging priority: trace one complete OFF -> ON -> OFF -> ON sequence across Admin WebSocket, server cameraViewerSessions, gRPC WEBRTC_SIGNAL, Android WebRtcCameraStreamer lifecycle, and camera.webrtc.ready/stopped events. Do not declare the fix complete until repeated ON/OFF cycles work.
+- Important: preserve gRPC as the Beast control/signaling transport and WebRTC as media transport. Do not revert to JPEG-over-gRPC as the primary live stream.
+
+
+### 2026-09-27 Exact OFF→ON root cause and patch
+- Exact second-cycle bug identified in Admin state handling: after OFF, the server emits camera_stopped, but the Admin kept rtcDevice/rtcWs alive. On the next ON, refreshDeviceDetail saw active=true but !rtcDevice was false, so it never opened a new WebSocket/session. This made first ON work and second ON fail.
+- Additional Android bug fixed: repeated start for the same viewer session while an offer was pending now resends the exact pending offer instead of generating another competing SDP offer.
+- Admin camera UI was changed to a persistent camera stage with an ON/OFF toggle. The live-screen area remains visible when OFF/reconnecting, and Media remains independent of live WebRTC state.
+- Admin now explicitly handles camera_stopped, closes stale WebRTC state, and leaves the persistent camera stage ready for the next ON cycle.
+- Android version source bumped to 0.5.8-webrtc-session-toggle (versionCode 13); debug APK rebuilt/copied to Desktop as Beast-webrtc-session-toggle-0.5.8-debug.apk.
+- Server restarted on canonical HTTP 8789 / gRPC 50053 after the Admin patch. Do not declare repeated physical ON/OFF testing complete until the new APK is installed and tested on the phone.
+
+
+### 2026-09-27 — Client UI rebuild / staged device flow
+- User confirmed the difficult repeated camera ON/OFF WebRTC cycle is now working; this checkpoint preserves that working camera architecture and does not replace the Android WebRTC pipeline.
+- Rebuilt the client-facing UI inside the canonical root panel. Normal client roles now render directly in `/`; the old redirect to retired `/user.html` was removed.
+- New client flow is intentionally simple: Authentication → Available Devices → Device → Feature.
+- Available-device cards now show only compact essentials: device name/connectivity, model, and battery.
+- Device detail now has a compact device summary plus a feature grid. Camera is the implemented feature; Screen, Location, and Files are visibly marked Coming soon without pretending they are implemented.
+- Camera opens as its own workspace only after the Camera feature card is selected. The live screen remains persistent inside that workspace.
+- Camera ON/OFF is now a small switch control instead of a text button. The UI updates immediately while the existing Beast camera control/signaling path remains authoritative.
+- Opening the Camera feature pre-opens the authenticated camera WebSocket/signaling connection in the background. Full media prewarming is deliberately left for the next camera-latency pass so the working Android/session implementation is not disturbed.
+- Added a 1-minute idle timer for the background camera link when the camera is not active. Camera interaction resets the timer; an active camera session is not auto-closed by this UI timer.
+- Existing Media, snapshots, front/back, zoom and fullscreen controls remain in the camera workspace.
+- UI source was syntax-checked with Node and the running local Beast panel served the new UI successfully. Runtime remains HTTP 8789 / gRPC 50053; no server restart was required for the HTML-only change.
+- A pre-change UI copy is archived at `admin/archive/index.pre-ui-redesign-20260927.html`. Temporary repair/check scripts were moved to `server/ops/tools/archive/`.
+- Phone-side visual testing of the redesigned UI is still pending. Do not treat the new client UI as phone-verified until the user opens it and exercises the full staged flow.
+- Next camera pass: reduce remaining ON/first-frame delay by prewarming the Android/WebRTC media path while preserving gRPC as control/signaling and the now-working ON/OFF/session lifecycle.
+
+
+### 2026-09-27 — Camera session prewarm / low-latency interaction pass
+- User identified the remaining glitch source: camera ON/OFF was causing real start/stop WebRTC lifecycle transitions, so delayed command responses could overlap and make the switch appear broken.
+- Camera control is now split into two layers: **camera session** (actual Android/WebRTC connection) and **camera UI state** (viewer ON/OFF presentation).
+- New intended state flow:
+  1. User opens Camera feature → authenticated browser WebSocket opens immediately and server sends a camera-prepare command through gRPC.
+  2. Android prepares/starts one reusable WebRTC camera session. The existing gRPC transport remains the control/signaling backbone.
+  3. Browser completes the WebRTC handshake while the user-facing switch can remain OFF.
+  4. Once the session is ready, switching UI ON/OFF no longer sends camera start/stop commands. It only shows/hides the already-negotiated live view.
+  5. If UI is OFF, a 60-second inactivity lease keeps the warm session available. Any interaction resets the lease. If UI is ON, the session is kept alive.
+  6. After the 60-second idle lease expires while UI is OFF, the browser closes its WebRTC state and sends the actual camera stop command to Android. This releases the camera instead of leaving a background camera session indefinitely.
+  7. Leaving the device/camera page explicitly closes the viewer and requests an actual camera stop; this prevents a stale session from surviving navigation.
+- Added server API `POST /api/device/:id/camera/prepare` and `CAMERA_REQUEST_PREPARE` command. Existing start/stop endpoints remain for compatibility.
+- Android CameraAgentService now accepts CAMERA_REQUEST_PREPARE and makes WebRTC session startup idempotent: a second prepare does not destroy/recreate an already prepared WebRtcCameraStreamer.
+- This avoids the previous delayed ON/OFF race because the physical camera session is no longer coupled to the UI switch. WebRTC media setup is performed early, consistent with WebRTC guidance that media tracks can be added before peer connection completion and setup can be performed as early as possible.
+- Browser UI state no longer derives the ON/OFF switch from server `camera.active`; it maintains its own `cameraUiOn` state. Server activity indicates session readiness, not the user's presentation toggle.
+- The live video element is retained during UI OFF rather than tearing down the MediaStream/PeerConnection. The next ON therefore reuses the existing session instead of renegotiating. WebRTC/Media Capture supports keeping a media track/connection alive while controlling presentation separately; track `enabled` is also available for a true media mute/pause layer if we later want to reduce camera work while preserving the connection.
+- Android build bumped to versionCode 14 / versionName `0.5.9-camera-prewarm`. Debug APK rebuilt at `android\\app\\build\\outputs\\apk\\debug\\app-debug.apk` and copied to Desktop as `Beast-camera-prewarm-0.5.9-debug.apk`.
+- Server restarted successfully on canonical HTTP 8789 / gRPC 50053 with the new prepare route loaded.
+- Local served-admin verification confirmed the new camera-prewarm strings and JavaScript are being served. Static Node syntax checks passed for server and extracted admin JavaScript.
+- A pre-change UI backup is archived at `admin/archive/index.pre-camera-prewarm-20260927.html`.
+- Git live backup was pushed successfully after this change. The backup log records the successful push at 2026-09-27T03:45:57.
+- Physical repeated ON/OFF latency testing with APK 0.5.9 is still required. Do not declare the latency problem solved until the user tests: Camera open → wait ready → ON → OFF → ON repeatedly, including rapid toggles.
+- Next optimization only if needed: use WebRTC connection/track state as the UI readiness signal and, if measured latency remains high, keep the Android capture pipeline warm while muting the video track rather than recreating the camera. Do not redesign the working session architecture without measured evidence.
+
+
+## 2026-09-27 — WebRTC media transmission toggle pass
+- Physical testing showed the Camera UI switch was only hiding/showing the browser view; Android WebRTC media transmission itself was still active.
+- Corrected the architecture: Camera feature open/prewarm still creates the long-lived WebRTC/camera session; the UI switch now controls media transmission state only.
+- Android WebRTC now retains PeerConnection, camera capturer, source and VideoTrack while toggling the RtpSender track with setTrack(null,false) / setTrack(track,false), without SDP renegotiation.
+- MediaStreamTrack.setEnabled is also synchronized so the retained track is disabled while OFF and re-enabled when ON.
+- Browser sends media_state through the existing authenticated WebSocket -> gRPC WEBRTC_SIGNAL path; gRPC remains the fundamental control/signaling transport.
+- Browser answer includes mediaEnabled so the initial OFF state is applied immediately after the first SDP answer instead of waiting for a later toggle.
+- Server forwards media-state acknowledgements and records cameraWebRtc.mediaEnabled for diagnostics.
+- Browser retains the remote track reference and disables its rendering when the UI is OFF.
+- 60-second OFF/inactivity lease still closes the actual camera/WebRTC session; leaving the device page still explicitly stops the session.
+- WebRTC research: enabled=false is a mute/pause mechanism that emits empty video frames; for Beast's stronger “no media transmission” requirement, RtpSender track=null is the better transport-level control. MDN/W3C and upstream Android WebRTC sources support this design.
+- Added room for objective validation with WebRTC outbound/inbound stats in future testing; stats can verify whether bytes/frames continue after OFF.
+- Android version bumped to versionCode 15 / versionName 0.5.10-media-toggle.
+- Debug APK: Desktop\\Beast-camera-media-toggle-0.5.10-debug.apk.
+- Build completed successfully after the media-toggle changes; server restarted and syntax checks passed.
+- Next physical test: Camera feature -> wait WARM -> ON -> verify live -> OFF -> verify video stops and Android media_state=off -> ON -> verify instant resume -> repeat rapidly -> leave OFF for 60s and verify actual session stop.
+
+
+### Final hardening after review
+- Important correction: the Android WebRTC VideoSink also produced JPEG compatibility frames over gRPC; OFF now gates that path with the same mediaSending state, so OFF stops both RTP media and periodic JPEG frame transmission while the WebRTC/camera session remains warm.
+- mediaSending is volatile because capture/sink and signaling callbacks run on different WebRTC threads.
+- Final debug build remains versionCode 15 / 0.5.10-media-toggle; APK rebuilt successfully at 2026-09-27 04:07.
+
+
+## 2026-09-27 — Camera media-control decoupling + WebRTC stats
+- Physical test reported that Camera still appeared dependent on the ON/OFF switch. Re-inspection found the browser had two concerns conflated: camera UI state and actual media state. They are now separate variables: cameraUiOn vs cameraMediaEnabled.
+- Opening the Camera feature explicitly creates/prepares the WebRTC/camera session while media starts disabled. The ON/OFF switch no longer creates or destroys the session.
+- ON calls setCameraMediaEnabled(true), which sends media_state through the authenticated WebSocket -> gRPC WEBRTC_SIGNAL path; OFF calls setCameraMediaEnabled(false). UI rendering is handled separately by setCameraUi.
+- Initial media state is sent on WebSocket ready, on each handshake start, and in the WebRTC answer. This closes the previous timing gap where the Android agent could remain transmitting until the browser received its first remote track.
+- Android already implements sender track detachment via RtpSender.setTrack(null,false) and reattachment via setTrack(track,false), plus MediaStreamTrack.setEnabled. The JPEG compatibility frame sink is gated by mediaSending as well, so OFF stops both RTP camera media and compatibility frame transmission while retaining the session.
+- Browser now exposes live WebRTC inbound statistics under the camera controls: receive kbps, decoded/received FPS and packet count, updated every second via RTCPeerConnection.getStats(). This provides objective performance evidence instead of relying only on visual state.
+- The 60-second OFF/inactivity lease still closes the real session. Leaving the device page still explicitly stops the session.
+- Admin JavaScript and server syntax checks passed. Server restarted on canonical ports 8789/50053 and served page was verified to contain cameraMediaEnabled, media-state signaling and stats code.
+- Android APK source/build remains versionCode 15 / versionName 0.5.10-media-toggle. No Android source change was needed for this browser-side decoupling pass; existing APK already contains the Android sender-control implementation.
+- Next physical validation must verify: open Camera with switch OFF -> camera session becomes WARM without transmitted media; stats should remain ~0 RX; ON -> stats rise and live video appears; OFF -> stats drop to ~0 while session remains connected; ON again -> stats resume without a new camera session; rapid toggles; 60-second idle -> actual session stops.
+
+## 2026-09-27 — Physical session-reuse fix VERIFIED
+- User physically tested the latest camera session-reuse fix and confirmed the camera behavior is now working perfectly.
+- Refresh while Camera is active now reconnects to the existing Android/WebRTC session instead of forcing a stop/start.
+- Back then immediate Camera re-entry also reuses the active session.
+- The Android camera/session remains warm during the valid lease; the browser viewer is the disposable layer.
+- Re-entry starts a fresh browser-side 60-second inactivity window.
+- The existing untouched 60-second inactivity expiry remains the real session shutdown path.
+- No Android/APK change was required for this fix; the verified Android baseline remains 0.5.10-media-toggle.
+- The final server fix is in server/src/grpc-server.js: an already-active camera prepare returns reused=true/state=active without moving lifecycle to preparing.
+- The final admin navigation fix is in admin/index.html: same-device navigation closes only the browser viewer; physical stop is reserved for changing devices.
+- Pre-change backup: admin/archive/pre-session-reuse-fix-20260927-053004/.
+- Server syntax, Admin JavaScript syntax, canonical runtime ports, HTTP health and empty server error output were verified before physical testing.
+
+## 2026-09-27 — Repository organization pass
+- Created docs/ARCHITECTURE.md as the concise current architecture reference.
+- Created docs/OPERATIONS.md as the canonical workspace organization/validation guide.
+- Updated README.md to point to the organized layout and continuity entry points.
+- Archived historical Android build logs under android/ops/logs/build/.
+- Archived one-off Android repair/test scripts under android/ops/tools/archive/.
+- Moved Android device-owner provisioning into android/ops/tools/.
+- Archived historical server patch scripts under server/ops/tools/archive/.
+- Moved server test utilities into server/ops/tools/tests/.
+- Existing active server startup/runtime structure was preserved.
+- A Git backup branch was created before cleanup: backup/pre-organization-20260927.
+- Nothing was intentionally deleted; historical material remains recoverable.
+- Some live root tunnel/control logs remain at the root because active processes currently hold those files open; they are ignored/generated and will be relocated only when safe.
+
+## 2026-09-27 - Background camera research/test build
+- Created pre-test backup at admin/archive/pre-background-camera-research-20260927-062515/ before experimental changes.
+- Verified current Android documentation: high-priority FCM can exempt background FGS start, but camera FGS still has separate while-in-use restrictions; FCM alone does not grant cold-background camera access.
+- Verified Device Admin is eligible for systemExempted FGS use on Android 14+, but Device Admin is not itself a documented camera while-in-use exemption.
+- Experimental test change: CameraAgentService now treats active Device Admin like Device Owner when selecting systemExempted FGS type. This is TEST ONLY and not yet physically verified.
+- Experimental test UI now exposes Device Admin enablement and Companion Device association instead of hiding the Companion option. This is TEST ONLY.
+- Clean Gradle assembleDebug completed successfully after the changes.
+- Test APK: android/app/build/outputs/apk/debug/app-debug.apk; SHA-256 EC13C39D877AF35991347026E93BDD5E531A9AF5EBBAB4363775BFC0896FF930.
+- Physical Android testing is currently blocked because adb reports no connected device. No claim of phone-side success has been made.
+- Next physical tests: Device Admin + systemExempted, Companion association/background survival, visible-start camera FGS then lock/background, remote gRPC media toggle, and FCM wake/reconnect.
+- Accessibility will not be used to invisibly auto-tap notification controls to bypass Android's camera/user-interaction boundary. A normal user notification interaction remains a legitimate fallback to test.
+
+
+## 2026-09-27 - Physical-device-admin test APK staged in server panel
+- User correctly reminded that Beast APK delivery is through the existing Platform Owner panel, not a manual Desktop APK handoff.
+- Rebuilt the current Android test APK after reapplying the normal Device Admin -> systemExempted FGS test change. Device Owner remains excluded.
+- Fresh APK: android/app/build/outputs/apk/debug/app-debug.apk
+- Fresh SHA-256: A0A7863BC852C24B97061603749716875A5FAB6661AB083D2F9EB2BF1059AF7E
+- Size: 21,285,592 bytes; build timestamp: 2026-09-27 06:54:13 +05:30.
+- Existing server APK routes were verified in server/src/grpc-server.js: /api/debug-apk-info and /api/debug-apk. They read the canonical build output directly, so rebuilding automatically stages the fresh APK for the Platform Owner panel.
+- Canonical HTTP 8789 and gRPC 50053 are listening. Unauthenticated direct APK-info access correctly returns 403; the route remains platform-admin/session protected as designed.
+- Platform Owner panel already contains the Client APK card and Download latest APK action pointing to /api/debug-apk; no separate upload/copy route is required.
+- Physical phone test is still pending. Do not claim Device Admin camera background success until the user tests this fresh APK on the real phone.
+
+
+## 2026-09-27 - Device Admin camera-FGS experiment validated and thread fix verified
+- Added a real MainActivity Device Admin activation control using Android ACTION_ADD_DEVICE_ADMIN; Device Owner remains excluded.
+- Fixed CameraStreamer LifecycleRegistry threading: both lifecycle start and stop transitions now execute on the Android main executor.
+- Android 16 emulator validation: normal Device Admin active, Device Owner Type -1, systemExempted selected with owner=false/admin=true, camera FGS active, camera opened, and JPEG frames produced.
+- Final emulator background validation: after HOME, CameraAgentService remained foreground with FGS types 0x440 and the camera remained an active com.beast.agent camera client. No recent Beast fatal exception was present after the lifecycle stop fix.
+- Final APK build: android/app/build/outputs/apk/debug/app-debug.apk; SHA-256 DA344C9520271019D9D34DDE3086F6CDBCA7FE58CAD3C078BE39556F3953AB30; size 21,285,592 bytes; build timestamp 2026-09-27 07:10:23 +05:30.
+- Existing Platform Owner Client APK panel route serves this canonical build output directly; no manual upload/copy step is required.
+\n## 2026-09-27 - Device Admin agent autostart fix\n- Root cause of physical panel Offline state: CameraAgentService was only started from MainActivity; Device Admin activation previously called provision() but did not start the agent service.\n- DeviceAdminReceiver now starts CameraAgentService on onEnabled and onProfileProvisioningComplete.\n- BootReceiver now starts the agent for either Device Owner or active Device Admin, while camera remains separate from the normal agent service.\n- Final debug APK rebuilt successfully at 2026-09-27 07:25:19 +05:30; size 21,285,592 bytes; SHA-256 285AD8523665CD701E48C45B705CDD28BDD069CEFCD7D2333158DFCE90233853.\n- Platform Owner Client APK panel continues to serve android/app/build/outputs/apk/debug/app-debug.apk directly; no manual upload is required.
+\n## 2026-09-27 - Physical offline diagnosis and agent FGS correction\n- Panel online state is based on active gRPC command stream presence (streams.has(deviceId)), not lastSeenMs.\n- Root cause path: Device Admin caused the normal agent service to request SYSTEM_EXEMPTED FGS. This is unnecessary for gRPC transport and can fail on real OEM builds.\n- Corrected CameraAgentService: normal persistent agent uses DATA_SYNC FGS; SYSTEM_EXEMPTED remains only for Device Owner; CAMERA is added only when camera is actually active.\n- Android 16 emulator with Device Admin active and no Device Owner verified: service foreground type DATA_SYNC, CONNECT, STREAM_CONNECTED, STREAM_READY, SEND_HEARTBEAT, and persistent service state.\n- Final corrected APK: 2026-09-27 07:33:02 +05:30, 21,327,840 bytes, SHA-256 0587ebb81d3a460127c8aedd051bbdc7c78249033c0649c97c22fff1a7ceacce.\n- Existing Device Admin is not re-enabled by APK update; one normal app launch is required to start the service on an already-installed/updated device. After that, the service owns gRPC independently of MainActivity; BootReceiver handles future reboot when Device Admin is active.

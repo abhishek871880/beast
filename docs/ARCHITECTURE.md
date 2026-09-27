@@ -30,6 +30,19 @@ Admin Panel → Beast Core Server → Android Agent → Beast Core Server → Ad
 - cameraMediaEnabled: actual media transmission state.
 - Server lifecycle: preparing, active, stopping, stopped.
 
+## Persistent agent transport
+- The Android `CameraAgentService` is the long-lived Beast transport owner; `MainActivity` is not intended to own the gRPC stream.
+- `GrpcAgentClient.connectCommandStream()` reports stream errors/completion through callbacks; `CameraAgentService.connect()` waits on the stream latch and has an exponential reconnect loop (1s → 30s).
+- The normal persistent agent FGS uses `DATA_SYNC` when the app is not Device Owner. `CAMERA` is added only while the camera is actually started; `SYSTEM_EXEMPTED` remains tied to the Device Owner path.
+- Device Admin activation/startup and boot/update startup paths have been added, but **physical-phone persistence is not yet proven**.
+- Do not infer an OEM process kill, battery restriction, network failure, or gRPC failure from an Offline badge alone. The next investigation must capture the Android service/stream event and the server stream disconnect event before assigning a root cause.
+
+## Current physical-device transport status — 2026-09-27
+- The physical TECNO LK7k was observed by the user as Online briefly after installing the 07:33:02 build, then later displayed Offline again.
+- This proves the device can reach the current Beast runtime at least once with the corrected build.
+- It does **not** by itself identify why the stream later disappeared.
+- No OEM battery/background setting change has been performed as part of the verified Beast investigation.
+
 ## Canonical source
 - Admin: admin/index.html
 - Server: server/src/grpc-server.js
