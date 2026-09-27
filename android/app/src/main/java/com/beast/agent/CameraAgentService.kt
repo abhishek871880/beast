@@ -33,6 +33,8 @@ class CameraAgentService: LifecycleService() {
         const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"
         const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"
         const val ACTION_PREPARE_CAMERA_FGS="com.beast.agent.PREPARE_CAMERA_FGS"
+        const val ACTION_ACTIVITY_VISIBLE="com.beast.agent.ACTIVITY_VISIBLE"
+        const val ACTION_ACTIVITY_HIDDEN="com.beast.agent.ACTIVITY_HIDDEN"
         const val EXTRA_COMMAND_ID="command_id"
         const val CHANNEL="beast_agent"
         const val NOTIFY_ID=4101
