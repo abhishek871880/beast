@@ -70,7 +70,7 @@ async function renderDeviceDetail(encoded,platformMode){
   if(cameraIdleTimer){clearTimeout(cameraIdleTimer);cameraIdleTimer=null}
   const previousCameraDevice=rtcDevice;
   closeWebRtc();
-  requestStopCameraSession(previousCameraDevice);
+  if(previousCameraDevice&&previousCameraDevice!==id)requestStopCameraSession(previousCameraDevice);
   target.innerHTML='<div class="client-back"><button class="btn ghost" onclick="'+back+'">← Back</button></div>'+
     '<div class="device-hero"><div class="hero-row"><div><div class="eyebrow">Device</div><h2 style="margin:4px 0">'+esc(d.name)+'</h2><div class="muted small">'+esc(d.metadata?.model||d.name)+' · '+esc(d.metadata?.manufacturer||'Unknown manufacturer')+'</div></div><span id="deviceOnlinePill" class="pill">'+(d.online?'● Connected':'Offline')+'</span></div><div class="device-meta"><span class="meta-chip">🔋 <span id="batteryValue">'+esc(d.metadata?.battery!=null?d.metadata.battery+'%':'—')+'</span></span><span class="meta-chip">◉ <span id="networkValue">'+esc(d.metadata?.network||'Unknown')+'</span></span><span class="meta-chip">Android '+esc(d.metadata?.android||'—')+'</span></div></div>'+
     '<div class="card"><div class="eyebrow">Available features</div><h2 style="margin:5px 0 4px">Control center</h2><div class="muted small">Choose a feature to open its controls.</div><div class="feature-grid" style="margin-top:14px">'+
