@@ -39,6 +39,7 @@ class CameraAgentService: LifecycleService() {
     }
     override fun onCreate(){
         super.onCreate()
+        android.util.Log.i("BeastAgent","SERVICE_CREATE")
         createChannel()
         BeastManagement.provision(this)
         startAgentForeground()
@@ -94,7 +95,7 @@ class CameraAgentService: LifecycleService() {
                     val connectHost=prefs.getString("server_host",HOST) ?: HOST
                     val connectPort=prefs.getInt("server_port",PORT)
                     val connectTls=prefs.getBoolean("server_tls",false)
-                    android.util.Log.i("BeastGrpc","CONNECT "+connectHost+":"+connectPort+" tls="+connectTls)
+                    android.util.Log.i("BeastGrpc","CONNECT "+connectHost+":"+connectPort+" tls="+connectTls+" lastDisconnect="+(prefs.getString("last_grpc_disconnect","none") ?: "none"))
                     c=GrpcAgentClient(this@CameraAgentService,connectHost,connectPort,connectTls)
                     client=c
                     val disconnected=c.connectCommandStream({type,id,payload->
@@ -110,6 +111,9 @@ class CameraAgentService: LifecycleService() {
                     },{})
                     backoff=1000L
                     android.util.Log.i("BeastGrpc","STREAM_CONNECTED")
+                    getSharedPreferences("beast",MODE_PRIVATE).edit()
+                        .putString("last_grpc_disconnect","connected")
+                        .putLong("last_grpc_connected_at",System.currentTimeMillis()).apply()
                     sendDeviceInfo(c)
                     sendCameraPermission(c)
                     while(!disconnected.await(10,TimeUnit.SECONDS)){
@@ -331,6 +335,8 @@ class CameraAgentService: LifecycleService() {
     }
 
     override fun onDestroy(){
+        android.util.Log.w("BeastAgent","SERVICE_DESTROY")
+        getSharedPreferences("beast",MODE_PRIVATE).edit().putString("last_service_event","destroyed").putLong("last_service_event_at",System.currentTimeMillis()).apply()
         webRtc?.stop();webRtc=null
         camera?.stop();camera=null;commandJob?.cancel();client?.close();scope.cancel();super.onDestroy()
     }
