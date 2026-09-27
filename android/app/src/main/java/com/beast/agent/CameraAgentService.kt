@@ -64,16 +64,19 @@ class CameraAgentService: LifecycleService() {
         if(Build.VERSION.SDK_INT>=29){
             val managed=BeastManagement.isDeviceOwner(this)
             val admin=BeastManagement.isDeviceAdmin(this)
-            // Android 14+ explicitly permits active Device Admin apps to use
-            // SYSTEM_EXEMPTED. Use it for the long-lived Beast control transport
-            // when Device Owner OR Device Admin is active; DATA_SYNC is the fallback
-            // only for an unmanaged app and is subject to Android 15+ time limits.
-            var type=if((managed || admin) && Build.VERSION.SDK_INT>=34)
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
-            else if(Build.VERSION.SDK_INT>=34)
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            else
+            // The control transport is the long-lived Beast FGS. On Android 14+
+            // use SPECIAL_USE for the always-on control/reconnect loop. DATA_SYNC is
+            // deliberately avoided here because Android 15+ limits it to 6 hours in
+            // a rolling 24-hour period. SYSTEM_EXEMPTED is used only when the app
+            // actually qualifies as Device Owner/Device Admin.
+            var type=if(Build.VERSION.SDK_INT>=34){
+                if(managed || admin)
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+                else
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            }else{
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            }
             android.util.Log.i("BeastFGS","FGS eligibility owner=" + managed + " admin=" + admin + " includeCamera=" + includeCamera + " type=" + type)
             if(includeCamera && Build.VERSION.SDK_INT>=30){
                 val cameraType=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA

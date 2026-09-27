@@ -59,8 +59,11 @@ class MainActivity : ComponentActivity() {
             getSharedPreferences("beast",MODE_PRIVATE).edit().putString("server_host",BeastServerConfig.HOST).putInt("server_port",BeastServerConfig.PORT).putBoolean("server_tls",BeastServerConfig.TLS).putInt("server_endpoint_version",BeastServerConfig.CONFIG_VERSION).apply()
             ContextCompat.startForegroundService(this, Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_TEST_CAMERA))
         }
+        // Start the Beast control FGS exactly from the first app launch.
+        // The service is the long-lived owner of the gRPC transport; Activity
+        // lifecycle callbacks must not repeatedly start/poke the service.
+        startAgentServiceOnce()
         if(enrolled) {
-            startAgentService()
             promptBatteryReliabilityIfNeeded()
             if(!BeastManagement.isDeviceOwner(this) && !hasCameraPermission() && !getSharedPreferences("beast",MODE_PRIVATE).getBoolean("camera_permission_prompted",false)){
                 getSharedPreferences("beast",MODE_PRIVATE).edit().putBoolean("camera_permission_prompted",true).apply()
@@ -305,10 +308,25 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
-    private fun startAgentService(){
-        val intent=Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_START_SERVICE)
-        ContextCompat.startForegroundService(this,intent)
-        postStatus("Agent service running","Connected to Beast Core • waiting for approved camera requests")
+    private fun startAgentServiceOnce(){
+        val prefs=getSharedPreferences("beast",MODE_PRIVATE)
+        if(prefs.getBoolean("control_fgs_start_requested",false)){
+            postStatus("Agent service running","Long-lived Beast control service owns the connection")
+            return
+        }
+        try{
+            val intent=Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_START_SERVICE)
+            ContextCompat.startForegroundService(this,intent)
+            prefs.edit()
+                .putBoolean("control_fgs_start_requested",true)
+                .putLong("control_fgs_first_started_at",System.currentTimeMillis())
+                .apply()
+            postStatus("Agent service running","Long-lived Beast control service owns the connection")
+            android.util.Log.i("BeastFGS","CONTROL_FGS_FIRST_START_REQUESTED")
+        }catch(t:Throwable){
+            android.util.Log.e("BeastFGS","CONTROL_FGS_START_FAILED",t)
+            postStatus("Agent service start failed",t.message ?: "Android rejected the foreground service start")
+        }
     }
 
     private fun handlePendingCameraRequest(){
