@@ -200,10 +200,7 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("beast",MODE_PRIVATE).edit().putBoolean("app_visible",true).apply()
         if(enrolled){
             try{
-                ContextCompat.startForegroundService(
-                    this,
-                    Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_ACTIVITY_VISIBLE)
-                )
+                startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_ACTIVITY_VISIBLE))
             }catch(t:Throwable){ android.util.Log.e("BeastFGS","ACTIVITY_VISIBLE_SIGNAL_FAILED",t) }
         }
     }
@@ -247,7 +244,7 @@ class MainActivity : ComponentActivity() {
             enrolled=true
             runOnUiThread{
                 codeInput.isEnabled=false;scanButton.isEnabled=false;enrollButton.isEnabled=false;enrollButton.text="DEVICE ENROLLED"
-                startAgentService();if(!BeastManagement.isDeviceOwner(this@MainActivity) && !hasCameraPermission())requestCameraPermission()
+                if(!BeastManagement.isDeviceOwner(this@MainActivity) && !hasCameraPermission())requestCameraPermission()
             }
         }
     }
