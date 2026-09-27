@@ -965,3 +965,10 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - Physical TECNO test evidence shows the server received heartbeats/device.info/camera traffic and then observed a clean reason=end, error=null stream termination; the final Android-side disconnect classification was not returned before that connection disappeared.
 - Therefore reason=end is NOT a root-cause diagnosis. The remaining missing evidence is the final Android-local disconnect classification after the stream terminates.
 - This correction supersedes any older statement that the richer diagnostic/device.info implementation was not successfully applied.
+
+
+## 2026-09-27 - CURRENT ANDROID BUILD STATE CORRECTION
+- Historical sections may refer to versionCode 11 / 0.5.6-webrtc-reliable-camera as the current build. The actual current source is versionCode 18 / 0.5.13-transport-diagnostics.
+- The physically verified camera behavior remains the 0.5.10-media-toggle baseline: reusable camera session, media transmission toggle, WebRTC stats, and 60-second inactivity shutdown.
+- 0.5.13 is a transport-diagnostics evolution of the verified camera architecture, not a camera architecture rewrite.
+- Always inspect android/app/build.gradle.kts before naming the current APK version.

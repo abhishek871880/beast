@@ -838,3 +838,9 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - Pre-change backup: admin/archive/pre-session-reuse-fix-20260927-053004/.
 - Server and extracted admin JavaScript syntax checks passed. Canonical server restarted successfully on HTTP 8789 / gRPC 50053; HTTP returned 200 and server error log was empty.
 - Physical validation required: while Camera is active, refresh and immediately reopen Camera; then Back and immediately reopen Camera; verify the existing phone camera indicator remains on, viewer reconnects promptly, and the inactivity timer gives the reopened viewer a fresh 60 seconds. Also verify the normal untouched 60-second expiry still stops the Android camera.
+
+
+[2026-09-27 SOURCE-OF-TRUTH CORRECTION]
+The current committed source contains the full Android transport diagnostic implementation. GrpcAgentClient persists stream_start/stream_error/stream_completed/stream_close diagnostics with attempt ID, PID, timestamps, gRPC status and exception details; CameraAgentService persists service PID/start time and process recreation state; device.info sends that state to the server. Physical TECNO evidence shows the server observed a clean reason=end with error=null after normal heartbeat/device.info/camera traffic, but the final Android-local disconnect classification was not returned before that connection disappeared. Do not treat reason=end as a root cause.
+
+Current Android source version: versionCode 18 / 0.5.13-transport-diagnostics. The physically verified camera behavior baseline remains 0.5.10-media-toggle.
