@@ -985,3 +985,11 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - No Android-side service-stop event, gRPC stream error/completion event, network transition, or OEM process-management event has yet been captured for the physical Offline transition. Therefore no root cause has been identified yet. 
 - Do not infer TECNO battery optimization, autostart policy, network instability, server state, or panel caching as the cause without evidence. 
 - Next investigation must correlate the same physical device across Android CameraAgentService lifetime/logs, Android BeastGrpc stream events, and server-side stream connect/disconnect events before another implementation change.
+ 
+## 2026-09-27 - Camera visible-request fix and Device Admin transport correction 
+- Fixed Android visible-camera request path: when CameraAgentService receives a remote camera request while MainActivity is visible and explicit remote-camera consent plus CAMERA permission already exist, the service now calls approve directly instead of relying on SINGLE_TOP Activity intent delivery. MainActivity also handles onNewIntent for pending camera requests. 
+- Corrected long-lived agent FGS selection: Android 14+ explicitly permits Device Admin apps to use SYSTEM_EXEMPTED, so active Device Admin now uses SYSTEM_EXEMPTED for the persistent control transport. DATA_SYNC remains fallback for unmanaged devices. CAMERA is ORed only when camera is actually active. 
+- Added Android transport diagnostics: SERVICE_CREATE, SERVICE_DESTROY, last_grpc_disconnect, last_grpc_connected_at, STREAM_ERROR/STREAM_COMPLETED persistence, and last disconnect visibility on next connect. 
+- Added server stream diagnostics: STREAM_OPEN, STREAM_DISCONNECT with reason/error, STREAM_CLOSE. 
+- Final corrected APK build 2026-09-27 07:59:02, size 21,285,628 bytes, SHA-256 22e8330adfa1c47e5303813edaf907b44585d43a89ad04302a836a4d44a1c0e4. 
+- Physical TECNO transport root cause is still not declared solved solely from emulator evidence. The server previously captured the physical device stream ending with reason=end after real heartbeats; the next physical run should use the new persistent Android diagnostics to identify the preceding Android event if the stream drops again.

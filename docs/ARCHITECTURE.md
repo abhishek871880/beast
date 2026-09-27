@@ -33,7 +33,7 @@ Admin Panel → Beast Core Server → Android Agent → Beast Core Server → Ad
 ## Persistent agent transport
 - The Android `CameraAgentService` is the long-lived Beast transport owner; `MainActivity` is not intended to own the gRPC stream.
 - `GrpcAgentClient.connectCommandStream()` reports stream errors/completion through callbacks; `CameraAgentService.connect()` waits on the stream latch and has an exponential reconnect loop (1s → 30s).
-- The normal persistent agent FGS uses `DATA_SYNC` when the app is not Device Owner. `CAMERA` is added only while the camera is actually started; `SYSTEM_EXEMPTED` remains tied to the Device Owner path.
+- The persistent agent FGS uses `SYSTEM_EXEMPTED` when Device Owner or active Device Admin is present; Android 14+ explicitly permits Device Admin for this FGS type. `DATA_SYNC` is the fallback for unmanaged devices. `CAMERA` is added only while the camera is actually started.
 - Device Admin activation/startup and boot/update startup paths have been added, but **physical-phone persistence is not yet proven**.
 - Do not infer an OEM process kill, battery restriction, network failure, or gRPC failure from an Offline badge alone. The next investigation must capture the Android service/stream event and the server stream disconnect event before assigning a root cause.
 
