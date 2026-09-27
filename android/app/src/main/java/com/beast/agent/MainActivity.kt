@@ -221,10 +221,7 @@ class MainActivity : ComponentActivity() {
     private fun prepareCameraFgsIfPossible(){
         if(!enrolled || !hasCameraPermission())return
         try{
-            ContextCompat.startForegroundService(
-                this,
-                Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_PREPARE_CAMERA_FGS)
-            )
+            startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_PREPARE_CAMERA_FGS))
             postStatus("Agent service running","Camera background capability prepared while Beast is visible")
         }catch(t:Throwable){
             android.util.Log.e("BeastFGS","PREPARE_CAMERA_FGS_REQUEST_FAILED",t)
