@@ -157,8 +157,18 @@ class CameraAgentService: LifecycleService() {
     private fun sendDeviceInfo(c:GrpcAgentClient){try{c.sendDeviceInfo()}catch(_:Exception){}}
     private fun requestCamera(commandId:String,payload:ByteArray){
         val facing=try{JSONObject(String(payload)).optString("facing","back")}catch(_:Throwable){"back"}
-        if(BeastManagement.isDeviceOwner(this) && ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+        val cameraGranted=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
+        val deviceOwner=BeastManagement.isDeviceOwner(this)
+        val deviceAdmin=BeastManagement.isDeviceAdmin(this)
+        val consent=getSharedPreferences("beast",MODE_PRIVATE).getBoolean("camera_remote_consent",false)
+        // A previously granted explicit remote-camera consent allows an already-running
+        // managed agent service to accept an administrator-approved request while the
+        // Activity is backgrounded. Device Owner keeps the existing managed behavior;
+        // active Device Admin uses the same tested FGS lifecycle path. Without consent,
+        // keep the normal notification/user-review path.
+        if(cameraGranted && (deviceOwner || (deviceAdmin && consent))){
             getSharedPreferences("beast",MODE_PRIVATE).edit().putString("pending_camera_facing",facing).apply()
+            android.util.Log.i("BeastCamera","BACKGROUND_APPROVED owner="+deviceOwner+" admin="+deviceAdmin+" consent="+consent)
             approve(commandId)
             return
         }
