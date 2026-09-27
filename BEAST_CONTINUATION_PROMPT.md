@@ -955,3 +955,13 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - Fresh Device Admin/systemExempted test APK is in the canonical android/app/build/outputs/apk/debug/app-debug.apk and is therefore automatically served by the existing Platform Owner panel Client APK -> Download latest APK route.
 - SHA-256 A0A7863BC852C24B97061603749716875A5FAB6661AB083D2F9EB2BF1059AF7E; size 21,285,592 bytes; build 06:54:13 +05:30.
 - Device Owner remains excluded; physical phone validation is pending.
+
+
+## 2026-09-27 - TRANSPORT DIAGNOSTIC CORRECTION
+- The current committed source contains the full Android transport diagnostic implementation described in the latest master handoff correction.
+- GrpcAgentClient persists stream_start, stream_error, stream_completed and stream_close diagnostics with attempt ID, timestamps, PID, gRPC status, exception/message/cause.
+- CameraAgentService persists service PID/start time and detects process recreation.
+- device.info sends the persisted diagnostic/service state to the server, where it is retained in device metadata.
+- Physical TECNO test evidence shows the server received heartbeats/device.info/camera traffic and then observed a clean reason=end, error=null stream termination; the final Android-side disconnect classification was not returned before that connection disappeared.
+- Therefore reason=end is NOT a root-cause diagnosis. The remaining missing evidence is the final Android-local disconnect classification after the stream terminates.
+- This correction supersedes any older statement that the richer diagnostic/device.info implementation was not successfully applied.

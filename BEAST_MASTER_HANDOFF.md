@@ -1129,3 +1129,11 @@ This entry supersedes the older wording in the preceding `gRPC reliability inves
 - The correct current investigation state is: server-side cause is not an observed transport exception; Android-side final disconnect classification remains the missing evidence.
 - The next diagnostic improvement should make the final local event recoverable/observable after a disconnect, not blindly tune keepalive or change camera/WebRTC code.
 - Historical notes remain intentionally preserved for chronology. Future collaborators MUST use this correction and the current source/runtime evidence as the authoritative state when interpreting the older paused/failed diagnostic note.
+
+
+## 2026-09-27 - CURRENT ANDROID BUILD STATE CORRECTION
+- The older sections that call versionCode 11 / 0.5.6-webrtc-reliable-camera the current Android build are historical and are superseded by the actual current source.
+- Current canonical Android source reports versionCode 18 and versionName 0.5.13-transport-diagnostics in android/app/build.gradle.kts.
+- The physically verified camera architecture remains the 0.5.10-media-toggle baseline: reusable camera session, media transmission toggle, WebRTC stats, and 60-second inactivity shutdown.
+- The 0.5.13 build is a transport-diagnostics evolution of that Android source; it was not a camera architecture rewrite.
+- Do not confuse the physically verified camera baseline version with the current diagnostic APK version.
