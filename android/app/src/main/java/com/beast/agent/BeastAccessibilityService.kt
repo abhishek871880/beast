@@ -20,13 +20,21 @@ class BeastAccessibilityService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> {
                 val pkg = event.packageName?.toString() ?: return
-                val text = event.text?.joinToString(" ") ?: ""
-                val extras = event.parcelableData as? android.app.Notification
-                val title = extras?.extras?.getCharSequence("android.title")?.toString().orEmpty()
-                val body = extras?.extras?.getCharSequence("android.text")?.toString().orEmpty()
-                if (pkg == packageName && (text + " " + title + " " + body).contains("camera", true)) {
-                    prefs.edit().putBoolean("camera_notification_seen", true)
-                        .putLong("camera_notification_seen_at", System.currentTimeMillis()).apply()
+                val notification = event.parcelableData as? android.app.Notification
+                val extras = notification?.extras
+                val requestId = extras?.getString(CameraAgentService.EXTRA_CAMERA_NOTIFICATION_COMMAND_ID)
+                val type = extras?.getString("beast_notification_type")
+                if (pkg == packageName && type == "camera_request" && !requestId.isNullOrBlank()) {
+                    val pendingId = prefs.getString("pending_camera_command", null)
+                    val exactMatch = pendingId == requestId
+                    prefs.edit()
+                        .putBoolean("camera_notification_seen", true)
+                        .putBoolean("camera_notification_exact_match", exactMatch)
+                        .putString("camera_notification_command_id", requestId)
+                        .putLong("camera_notification_seen_at", System.currentTimeMillis())
+                        .apply()
+                    android.util.Log.i("BeastAccessibility",
+                        "CAMERA_NOTIFICATION id=" + requestId + " exactPendingMatch=" + exactMatch)
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,

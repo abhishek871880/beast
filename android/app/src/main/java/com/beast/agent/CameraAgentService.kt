@@ -254,8 +254,13 @@ class CameraAgentService: LifecycleService() {
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle("Camera session requested")
             .setContentText("Open Beast Agent to review the administrator camera request.")
-            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).build()
-        getSystemService(NotificationManager::class.java).notify(NOTIFY_ID+1,n)
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi)
+            .setExtras(android.os.Bundle().apply {
+                putString(EXTRA_CAMERA_NOTIFICATION_COMMAND_ID,commandId)
+                putString("beast_notification_type","camera_request")
+            })
+            .build()
+        getSystemService(NotificationManager::class.java).notify(CAMERA_REQUEST_NOTIFICATION_ID,n)
     }
 
     private fun approve(commandId:String){
