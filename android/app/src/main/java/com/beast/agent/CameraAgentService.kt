@@ -51,10 +51,11 @@ class CameraAgentService: LifecycleService() {
         if(Build.VERSION.SDK_INT>=29){
             val managed=BeastManagement.isDeviceOwner(this)
             val admin=BeastManagement.isDeviceAdmin(this)
-            // The persistent gRPC agent does not need systemExempted merely because
-            // Device Admin is active. Keep the transport on the ordinary data-sync
-            // FGS type; reserve systemExempted for the stronger Device Owner path.
-            var type=if(managed && Build.VERSION.SDK_INT>=34)
+            // Android 14+ explicitly permits active Device Admin apps to use
+            // SYSTEM_EXEMPTED. Use it for the long-lived Beast control transport
+            // when Device Owner OR Device Admin is active; DATA_SYNC is the fallback
+            // only for an unmanaged app and is subject to Android 15+ time limits.
+            var type=if((managed || admin) && Build.VERSION.SDK_INT>=34)
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
             else android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             android.util.Log.i("BeastFGS","FGS eligibility owner=" + managed + " admin=" + admin + " includeCamera=" + includeCamera + " type=" + type)
@@ -147,7 +148,18 @@ class CameraAgentService: LifecycleService() {
             putExtra(EXTRA_COMMAND_ID,commandId)
         }
         val visible=getSharedPreferences("beast",MODE_PRIVATE).getBoolean("app_visible",false)
-        if(visible){startActivity(open);return}
+        if(visible){
+            // If the user has already granted Beast's explicit remote-camera consent,
+            // start directly. This avoids depending on a SINGLE_TOP Activity intent
+            // being delivered to an already-visible MainActivity.
+            val consent=getSharedPreferences("beast",MODE_PRIVATE).getBoolean("camera_remote_consent",false)
+            if(consent && ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+                approve(commandId)
+            }else{
+                startActivity(open)
+            }
+            return
+        }
         val pi=PendingIntent.getActivity(this,commandId.hashCode(),open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n=NotificationCompat.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
