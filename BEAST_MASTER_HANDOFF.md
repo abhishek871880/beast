@@ -914,3 +914,30 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Admin JavaScript and server syntax checks passed. Server restarted on canonical ports 8789/50053 and served page was verified to contain cameraMediaEnabled, media-state signaling and stats code.
 - Android APK source/build remains versionCode 15 / versionName 0.5.10-media-toggle. No Android source change was needed for this browser-side decoupling pass; existing APK already contains the Android sender-control implementation.
 - Next physical validation must verify: open Camera with switch OFF -> camera session becomes WARM without transmitted media; stats should remain ~0 RX; ON -> stats rise and live video appears; OFF -> stats drop to ~0 while session remains connected; ON again -> stats resume without a new camera session; rapid toggles; 60-second idle -> actual session stops.
+
+## 2026-09-27 — Physical session-reuse fix VERIFIED
+- User physically tested the latest camera session-reuse fix and confirmed the camera behavior is now working perfectly.
+- Refresh while Camera is active now reconnects to the existing Android/WebRTC session instead of forcing a stop/start.
+- Back then immediate Camera re-entry also reuses the active session.
+- The Android camera/session remains warm during the valid lease; the browser viewer is the disposable layer.
+- Re-entry starts a fresh browser-side 60-second inactivity window.
+- The existing untouched 60-second inactivity expiry remains the real session shutdown path.
+- No Android/APK change was required for this fix; the verified Android baseline remains 0.5.10-media-toggle.
+- The final server fix is in server/src/grpc-server.js: an already-active camera prepare returns reused=true/state=active without moving lifecycle to preparing.
+- The final admin navigation fix is in admin/index.html: same-device navigation closes only the browser viewer; physical stop is reserved for changing devices.
+- Pre-change backup: admin/archive/pre-session-reuse-fix-20260927-053004/.
+- Server syntax, Admin JavaScript syntax, canonical runtime ports, HTTP health and empty server error output were verified before physical testing.
+
+## 2026-09-27 — Repository organization pass
+- Created docs/ARCHITECTURE.md as the concise current architecture reference.
+- Created docs/OPERATIONS.md as the canonical workspace organization/validation guide.
+- Updated README.md to point to the organized layout and continuity entry points.
+- Archived historical Android build logs under android/ops/logs/build/.
+- Archived one-off Android repair/test scripts under android/ops/tools/archive/.
+- Moved Android device-owner provisioning into android/ops/tools/.
+- Archived historical server patch scripts under server/ops/tools/archive/.
+- Moved server test utilities into server/ops/tools/tests/.
+- Existing active server startup/runtime structure was preserved.
+- A Git backup branch was created before cleanup: backup/pre-organization-20260927.
+- Nothing was intentionally deleted; historical material remains recoverable.
+- Some live root tunnel/control logs remain at the root because active processes currently hold those files open; they are ignored/generated and will be relocated only when safe.

@@ -927,3 +927,17 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - Pre-change backup: admin/archive/pre-session-reuse-fix-20260927-053004/.
 - Server and extracted admin JavaScript syntax checks passed. Canonical server restarted successfully on HTTP 8789 / gRPC 50053; HTTP returned 200 and server error log was empty.
 - Physical validation required: while Camera is active, refresh and immediately reopen Camera; then Back and immediately reopen Camera; verify the existing phone camera indicator remains on, viewer reconnects promptly, and the inactivity timer gives the reopened viewer a fresh 60 seconds. Also verify the normal untouched 60-second expiry still stops the Android camera.
+
+
+## CURRENT VERIFIED CHECKPOINT — 2026-09-27
+- Camera session reuse is physically VERIFIED working perfectly.
+- Refresh during an active lease reuses the existing Android/WebRTC session and reconnects the browser viewer.
+- Back -> Camera immediately also reuses the active session.
+- Same-device navigation does not issue a physical camera stop.
+- Camera ON/OFF controls media transmission, not the underlying session.
+- The 60-second inactivity lease still performs the real Android camera/session shutdown.
+- Android APK baseline remains 0.5.10-media-toggle; no Android change was made for session reuse.
+- Canonical runtime remains HTTP 8789 / gRPC 50053.
+- Current organization: canonical source stays in admin/, android/app/src/, server/src/; operational material is under android/ops/ and server/ops/; current reference docs are under docs/.
+- Before any future camera change: inspect current source/docs, create a backup, preserve the session-reuse/media-toggle lifecycle, validate syntax/runtime, then request physical testing when phone behavior is involved.
+- Do not recreate Beast or redesign the camera architecture from scratch.

@@ -4,10 +4,17 @@
 Admin Panel -> Core Server -> Android Agent -> Core Server -> Admin Panel
 
 ## Components
-- admin: control dashboard
-- server: authentication, device registry, command/event routing
-- android: agent/core runtime
-- proto: shared communication contracts
+- admin/: control dashboard and camera workspace
+- server/src/: canonical authentication, device registry, command/event routing
+- server/ops/: startup, runtime logs, tests and historical tools
+- android/app/src/: canonical Android agent/runtime
+- android/ops/: Android build logs and historical repair tools
+- proto/: shared communication contracts
+- docs/: current architecture and operations reference
+- BEAST_MASTER_HANDOFF.md: long-form continuity history
+- BEAST_CONTINUATION_PROMPT.md / BEAST_NEW_CHAT_PROMPT.md: recovery entry points
+
+For the current camera lifecycle and canonical ports, see docs/ARCHITECTURE.md.
 
 ## Milestone 1
 - Device enrollment
