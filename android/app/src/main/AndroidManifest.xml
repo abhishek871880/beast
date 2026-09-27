@@ -63,7 +63,7 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_SERVICE" />
             </intent-filter>
         </service>
-        <service android:name=".CameraAgentService" android:exported="false" android:process=":agent" android:stopWithTask="false" android:foregroundServiceType="systemExempted|camera|dataSync" />
+        <service android:name=".CameraAgentService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="systemExempted|camera|dataSync" />
         <service
             android:name=".BeastCompanionService"
             android:exported="true"
