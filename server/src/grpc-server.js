@@ -71,14 +71,23 @@ function heartbeat(call,cb){
   cb(null,{ok:!!d,serverUnixMs:Date.now()});
 }
 function commandStream(call){
+  let boundDeviceId=null;
+  const connectedAt=Date.now();
   call.on('data',m=>{
     const id=m.deviceId;
+    if(!boundDeviceId)boundDeviceId=id;
     const keys=Object.keys(m).filter(k=>k!=="deviceId");
     console.log("STREAM_DATA",id,keys);
     if(!devices.has(id))return;
+    const previous=streams.get(id);
+    if(previous&&previous!==call){console.warn("STREAM_REPLACED",JSON.stringify({deviceId:id,at:Date.now()}));try{previous.end()}catch{}}
     streams.set(id,call);
+    streamMeta.set(id,{connectedAt,disconnectedAt:0,disconnectReason:null,peer:typeof call.getPeer==="function"?call.getPeer():null});
     const d=devices.get(id);
     d.lastSeenMs=Date.now();
+    d.lastStreamConnectedAt=connectedAt;
+    delete d.lastStreamDisconnectedAt;
+    delete d.lastStreamDisconnectReason;
 
     if(m.commandResult){
       console.log("RESULT",id,m.commandResult.commandId,"ok="+m.commandResult.ok);
