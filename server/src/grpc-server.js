@@ -382,7 +382,12 @@ function adminServer(){return http.createServer(async(req,res)=>{
   if(req.method==='POST'&&prepare){
     const id=decodeURIComponent(prepare[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});
     let body={};try{const raw=await readBody(req);if(raw)body=JSON.parse(raw)}catch{return json(res,400,{ok:false,error:'invalid_request'})}
-    const previous=cameraLifecycle.get(id);if(previous?.state==="active"&&devices.get(id)?.cameraWebRtcActive&&devices.get(id)?.cameraWebRtc){return json(res,200,{ok:true,reused:true,state:"active"});}const generation=(previous?.generation||0)+1;cameraLifecycle.set(id,{state:"preparing",generation,updatedAt:Date.now()});const r=cameraModule.requestPrepare(id,body.facing);if(!r.ok)cameraLifecycle.set(id,{state:previous?.state||"stopped",generation,updatedAt:Date.now()});return json(res,r.ok?202:409,r);
+    const previous=cameraLifecycle.get(id);
+    const device=devices.get(id);
+    // A reusable camera session is valid only while the agent's command stream
+    // is actually connected. Never trust persisted/in-memory WebRTC readiness alone.
+    const reusable=previous?.state==="active"&&streams.has(id)&&device?.cameraWebRtcActive&&device?.cameraWebRtc;
+    if(reusable)return json(res,200,{ok:true,reused:true,state:"active"});const generation=(previous?.generation||0)+1;cameraLifecycle.set(id,{state:"preparing",generation,updatedAt:Date.now()});const r=cameraModule.requestPrepare(id,body.facing);if(!r.ok)cameraLifecycle.set(id,{state:previous?.state||"stopped",generation,updatedAt:Date.now()});return json(res,r.ok?202:409,r);
   }
   const start=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/start$/);
   if(req.method==='POST'&&start){
