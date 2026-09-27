@@ -1069,3 +1069,16 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Server startup was restarted successfully on canonical ADMIN_PORT=8789 and GRPC_ADDR=0.0.0.0:50053; no startup errors were present.
 - Local gRPC smoke test succeeded against the real DeviceService: STREAM_OPEN -> heartbeat received -> clean STREAM_DISCONNECT reason=end after ~1.2s -> STREAM_CLOSE. This validates the new cleanup path and confirms no exception is produced by the keepalive configuration.
 - This is a server-side robustness improvement; it cannot by itself prevent an Android/TECNO process from intentionally closing its own gRPC stream. The next physical test must observe whether the TECNO now maintains/re-establishes the stream and correlate any remaining drop with Android-side STREAM_ERROR/STREAM_COMPLETED diagnostics.
+
+## 2026-09-27 - gRPC transport diagnostic build 0.5.13
+- Server gRPC reliability hardening was verified first: canonical server runs on 8789/50053, conservative HTTP/2 keepalive policy is active, stream replacement cleanup is race-safe, and a 15-second reconnect liveness grace is exposed through device status.
+- Physical TECNO test after that server change lasted about 25.7 seconds before the same clean server-side stream reason=end. This improved timing slightly but did not solve the underlying Android-side disconnect.
+- Inspected CameraAgentService and GrpcAgentClient. The Android reconnect loop exists; GrpcAgentClient.close() is the explicit client-side half-close path. The service previously had an empty onDisconnected callback and only coarse last disconnect persistence.
+- Added persistent Android transport diagnostics: unique stream attempt ID, stream start timestamp, PID, gRPC Status code, exception/cause/message, stream_error/stream_completed/stream_close classification, and a persistent last_grpc_diag JSON record.
+- Coordinated Android gRPC keepalive with server at 20s/10s.
+- device.info now carries service PID/start time and the latest gRPC diagnostic/service-event fields so the server persists the previous transport state on the next reconnect.
+- Added CameraAgentService process recreation detection: if a new service process PID differs from the previous stored PID, it records last_service_event=process_recreated_previous_pid=... and logs PROCESS_RECREATED before reconnecting.
+- Final diagnostic APK: versionCode 18, versionName 0.5.13-transport-diagnostics, size 21,334,917 bytes, SHA-256 2C3FEDD30CDE1547DDB070F1092922E1259E7A20778201A57F3E1A283C56A8FE.
+- Isolated Android build completed successfully: 42 actionable tasks, 4 executed, 38 up-to-date.
+- Final emulator runtime verification deliberately force-stopped/restarted the app and confirmed PROCESS_RECREATED with previousPid=23543/currentPid=23721, followed by stream_start, STREAM_CONNECTED and STREAM_READY. Therefore the new diagnostic path is operational.
+- Canonical APK output was refreshed from the successful isolated build. Physical TECNO validation of 0.5.13 is still required; do not claim the underlying Offline problem is solved until that test identifies the actual disconnect class.
