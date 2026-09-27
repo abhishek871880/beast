@@ -1040,3 +1040,20 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Emulator package verification: versionCode 16 / versionName 0.5.11-background-hardening; REQUEST_COMPANION_SELF_MANAGED no longer appears in requested permissions. UI hierarchy shows OPEN BACKGROUND SETTINGS instead of the failed association control.
 - The development ADB targets are both Android 16 emulators; the physical TECNO is currently not ADB-connected, so physical TECNO validation remains pending.
 - This correction supersedes the previous handoff statements that described self-managed Companion association as available to Beast. Do not reintroduce that mechanism unless Beast later becomes a privileged/system app or a real supported companion-device association is designed.
+
+## 2026-09-27 - OEM Background Reliability Manager v0.5.12
+- Implemented BackgroundReliabilityManager as the next-generation background reliability layer instead of another generic battery button.
+- Architecture now detects the device manufacturer and selects an adapter path for Samsung, Xiaomi/HyperOS, OPPO/ColorOS, realme, vivo/iQOO, Huawei/HONOR, Transsion/TECNO/Infinix/itel, or generic Android.
+- The adapter probes OEM activities with PackageManager.resolveActivity before exposing them, so unsupported firmware variants fall back safely instead of assuming a proprietary activity exists.
+- Transsion/TECNO specifically probes Auto-start Management / Phone Master candidates, then exposes Android battery and per-app settings as fallbacks.
+- MainActivity now shows a live BACKGROUND RELIABILITY panel with OEM adapter, Android Doze state, FGS readiness, Device Admin, and Device Owner state.
+- Replaced the single generic background button with an OEM-aware control chooser and a refresh action.
+- No privileged/signature-only permission was added and no hidden OEM toggle/security bypass was attempted. Device Admin/Device Owner remain supported Android mechanisms; OEM settings still require the user to approve the visible controls.
+- Version bumped to 0.5.12-oem-background-reliability, versionCode 17.
+- Clean isolated build succeeded after syncing the canonical source tree into android-build-isolation: 42 actionable tasks.
+- Canonical APK refreshed: android/app/build/outputs/apk/debug/app-debug.apk.
+- APK SHA-256: B751392C7C8E7CF2F8F3F9ECA7FB68C94789660E47BC777702C3F1B5160D056A.
+- APK size: 21,285,600 bytes.
+- APK was installed successfully on development emulator 127.0.0.1:5555; package verification reports versionCode 17 / versionName 0.5.12-oem-background-reliability.
+- Physical TECNO validation is still the decisive test. The next step is to install this APK on the TECNO, open Beast once, enroll/initialize if required, enable Device Admin, use the OEM Background Controls flow, then close the UI and correlate panel status with Android/server stream diagnostics.
+- A copy was placed on the development PC desktop as Beast-0.5.12-OEM-Background-Reliability.apk.
