@@ -50,10 +50,13 @@ class CameraAgentService: LifecycleService() {
         if(Build.VERSION.SDK_INT>=29){
             val managed=BeastManagement.isDeviceOwner(this)
             val admin=BeastManagement.isDeviceAdmin(this)
-            var type=if((managed || admin) && Build.VERSION.SDK_INT>=34)
+            // The persistent gRPC agent does not need systemExempted merely because
+            // Device Admin is active. Keep the transport on the ordinary data-sync
+            // FGS type; reserve systemExempted for the stronger Device Owner path.
+            var type=if(managed && Build.VERSION.SDK_INT>=34)
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
             else android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            android.util.Log.i("BeastFGS","SYSTEM_EXEMPTED eligibility owner=" + managed + " admin=" + admin)
+            android.util.Log.i("BeastFGS","FGS eligibility owner=" + managed + " admin=" + admin + " includeCamera=" + includeCamera + " type=" + type)
             if(includeCamera) type=type or android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             ServiceCompat.startForeground(this,NOTIFY_ID,n,type)
         } else startForeground(NOTIFY_ID,n)
