@@ -92,6 +92,17 @@ class MainActivity : ComponentActivity() {
             textSize=15f;setTextColor(Color.WHITE);setPadding(16,16,16,16);background=box()
         }
         body.addView(info,lp(8))
+        val adminButton=Button(this).apply{
+            text=if(BeastManagement.isDeviceAdmin(this@MainActivity))"Device Admin enabled" else "ENABLE DEVICE ADMIN"
+            isEnabled=!BeastManagement.isDeviceAdmin(this@MainActivity)
+            setOnClickListener{enableDeviceAdmin()}
+        }
+        body.addView(adminButton,lp(8))
+        val adminNote=TextView(this).apply{
+            text="Optional Android Device Admin enrollment for the background-camera FGS experiment. This does not make Beast Device Owner and does not require a factory reset."
+            textSize=13f;setTextColor(Color.LTGRAY);setPadding(16,12,16,12);background=box()
+        }
+        body.addView(adminNote,lp(4))
 
         body.addView(sectionTitle("CAMERA MODULE"))
         permissionButton=Button(this).apply{
@@ -161,6 +172,22 @@ class MainActivity : ComponentActivity() {
         e.contains("invalid_or_expired",true)->"Code is invalid, expired, or already used"
         e.isBlank()->"Could not reach Beast Core"
         else->e
+    }
+
+    private fun enableDeviceAdmin(){
+        if(BeastManagement.isDeviceAdmin(this)){
+            postStatus("Device Admin already enabled","Android reports Beast Device Admin is active")
+            return
+        }
+        val component=BeastDeviceAdminReceiver.component(this)
+        try{
+            val intent=Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,component)
+                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,"Beast Device Admin is used only for the optional background-camera foreground-service experiment.")
+            startActivity(intent)
+        }catch(t:Throwable){
+            postStatus("Device Admin request failed",t.message ?: "Android could not open the administrator approval screen")
+        }
     }
 
     private fun enableCompanionManagement(){
