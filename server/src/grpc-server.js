@@ -18,6 +18,31 @@ const pkg=grpc.loadPackageDefinition(def).beast.v1;
 const tenantData=JSON.parse(fs.readFileSync(TENANT_DATA,'utf8'));
 const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),streamMeta=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map(),cameraViewerSessions=new Map(),cameraLifecycle=new Map();
 const STREAM_LIVENESS_GRACE_MS=15000;
+const CAMERA_IDLE_TIMEOUT_MS=60000;
+const cameraIdleTimers=new Map();
+function clearCameraIdleTimer(id){const t=cameraIdleTimers.get(id);if(t){clearTimeout(t);cameraIdleTimers.delete(id)}}
+function armCameraIdleTimer(id,reason="activity"){
+  clearCameraIdleTimer(id);
+  const life=cameraLifecycle.get(id);
+  if(!life||!["preparing","active"].includes(life.state))return;
+  const generation=life.generation;
+  cameraIdleTimers.set(id,setTimeout(()=>{
+    cameraIdleTimers.delete(id);
+    const current=cameraLifecycle.get(id);
+    if(!current||current.generation!==generation||!["preparing","active"].includes(current.state))return;
+    console.log("CAMERA_IDLE_TIMEOUT",id,JSON.stringify({generation,reason,at:Date.now()}));
+    cameraLifecycle.set(id,{state:"stopping",generation:generation+1,updatedAt:Date.now()});
+    const r=cameraModule?.requestStop(id);
+    if(!r.ok){
+      cameraLifecycle.set(id,{state:current.state,generation:generation,updatedAt:Date.now()});
+      console.warn("CAMERA_IDLE_STOP_FAILED",id,r.error||"unknown");
+    }
+  },CAMERA_IDLE_TIMEOUT_MS));
+}
+function cameraActivity(id,reason){
+  const life=cameraLifecycle.get(id);
+  if(life&&["preparing","active"].includes(life.state))armCameraIdleTimer(id,reason);
+}
 function streamOnline(id){const s=streams.get(id);if(s)return true;const meta=streamMeta.get(id);return !!meta&&meta.disconnectedAt>0&&(Date.now()-meta.disconnectedAt)<STREAM_LIVENESS_GRACE_MS}
 function streamStatus(id){const meta=streamMeta.get(id);return {online:streamOnline(id),connected:!!streams.get(id),lastConnectedAt:meta?.connectedAt||0,lastDisconnectedAt:meta?.disconnectedAt||0,lastDisconnectReason:meta?.disconnectReason||null}}
 
