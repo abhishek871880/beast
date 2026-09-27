@@ -45,6 +45,13 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".BackgroundTestReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.beast.agent.TEST_BACKGROUND_CAMERA" />
+            </intent-filter>
+        </receiver>
+        <receiver
             android:name=".BeastBootReceiver"
             android:exported="false"
             android:directBootAware="true">
