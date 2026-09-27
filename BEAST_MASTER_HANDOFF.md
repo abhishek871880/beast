@@ -1390,3 +1390,30 @@ cleanup() now:
 - Repeat refresh/re-entry several times; no duplicate PREPARE-induced Preparing hang.
 - Remove Beast from Recents only as a separate background-retention test, not as part of the normal 60-second test.
 - If failure occurs, the most useful evidence is the exact time of the failure so server STREAM_OPEN/DISCONNECT and CAMERA_IDLE_TIMEOUT events can be correlated.
+
+
+## 2026-09-28 — LONG-LIVED CONTROL FGS ARCHITECTURE CHECKPOINT
+
+User requirement: CameraAgentService is the permanent Beast control owner. Start it once when Beast is first opened; keep it running in the background until Android/OEM kills it; camera requests must talk to this existing FGS rather than starting a new service.
+
+Implemented in canonical Android source:
+- MainActivity now has startAgentServiceOnce() and a persisted first-start gate.
+- Activity onStart/onResume no longer calls startForegroundService for routine lifecycle signaling.
+- Activity visible/hidden and camera-FGS preparation now send commands to the existing service with startService().
+- CameraAgentService remains START_STICKY.
+- CameraAgentService onCreate() promotes itself to foreground and owns the persistent gRPC reconnect loop.
+- Android 14+ ordinary control transport now uses SPECIAL_USE instead of DATA_SYNC; managed/admin eligibility can use SYSTEM_EXEMPTED under the current logic.
+- Camera promotion remains separate and uses CAMERA FGS when camera capability is actually prepared.
+
+Architecture result: one control FGS owns gRPC; MainActivity is only UI; camera is a module handled by the existing service.
+
+Important limitation: START_STICKY is not an absolute guarantee against Android/OEM process kills. If Android kills the service and does not recreate it, the current persisted one-time launcher flag also means reopening Beast will not request a new start. This is a known lifecycle edge case and must be tested before calling this architecture final.
+
+Build verification:
+- Isolated workspace: C:\Users\MPEZ\.beast-workspace\beast-build-fgs
+- gradle.bat --no-daemon :app:assembleDebug -> BUILD SUCCESSFUL
+- Canonical APK replaced at android\app\build\outputs\apk\debug\app-debug.apk
+- SHA-256: F87DBDAA86121362D58B968E7151E214490BB6A63DCFC12416BB7E6D9D2CF340
+- Detailed architecture record: docs\FGS_CONTROL_ARCHITECTURE.md
+
+Acceptance test still pending on physical TECNO: open Beast once, verify FGS notification and gRPC connectivity, leave UI, request camera through panel, verify camera uses existing FGS, stop camera, and verify control FGS remains alive. Then separately test Android/OEM process kill and START_STICKY recreation.
