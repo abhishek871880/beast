@@ -24,6 +24,7 @@ class CameraAgentService: LifecycleService() {
     private var runningCamera=false
     private var cameraWatchJob:Job?=null
     private var pendingStartCommand:String?=null
+    @Volatile private var cameraFgsPrepared=false
 
     companion object {
         const val ACTION_START_SERVICE="com.beast.agent.START_SERVICE"
@@ -31,6 +32,7 @@ class CameraAgentService: LifecycleService() {
         const val ACTION_DENY_CAMERA="com.beast.agent.DENY_CAMERA"
         const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"
         const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"
+        const val ACTION_PREPARE_CAMERA_FGS="com.beast.agent.PREPARE_CAMERA_FGS"
         const val EXTRA_COMMAND_ID="command_id"
         const val CHANNEL="beast_agent"
         const val NOTIFY_ID=4101
@@ -79,6 +81,7 @@ class CameraAgentService: LifecycleService() {
             ACTION_CONFIRM_CAMERA->intent.getStringExtra(EXTRA_COMMAND_ID)?.let{approve(it)}
             ACTION_DENY_CAMERA->intent.getStringExtra(EXTRA_COMMAND_ID)?.let{deny(it)}
             ACTION_REFRESH_STATUS->client?.let{sendCameraPermission(it)}
+            ACTION_PREPARE_CAMERA_FGS->prepareCameraForeground()
             ACTION_TEST_CAMERA->{
                 android.util.Log.i("BeastCamera","TEST_CAMERA received")
                 if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera("back",null) else android.util.Log.e("BeastCamera","TEST_CAMERA permission denied")
