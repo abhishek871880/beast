@@ -198,7 +198,7 @@ function commandStream(call){
   console.log('STREAM_OPEN',JSON.stringify({at:connectedAt,peer:typeof call.getPeer==='function'?call.getPeer():null}));
   call.on("end",()=>{cleanup('end');call.end();});
   call.on("error",e=>cleanup('error',e));
-  call.on("close",()=>console.log('STREAM_CLOSE',JSON.stringify({deviceId:streamId(),at:Date.now()})));
+  call.on("close",()=>console.log('STREAM_CLOSE',JSON.stringify({deviceId:boundDeviceId,at:Date.now()})));
 }
 function sendCommand(deviceId,type,payload={}){
   const s=streams.get(deviceId);if(!s)return null;const commandId=crypto.randomUUID();
@@ -420,6 +420,7 @@ const adminHttp=adminServer();
 attachCameraWebSocket(adminHttp);
 adminHttp.listen(httpPort,httpHost,()=>console.log('BEAST_ADMIN_READY http://'+httpHost+':'+httpPort));
 export {grpcServer,devices,streams,cameraFrames,sendCommand};
+
 
 
 
