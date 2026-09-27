@@ -136,13 +136,10 @@ class CameraAgentService: LifecycleService() {
     }
 
     override fun onTaskRemoved(rootIntent:Intent?) {
-        android.util.Log.w("BeastAgent","TASK_REMOVED_RESTARTING")
-        try {
-            val restart=Intent(applicationContext,CameraAgentService::class.java).setAction(ACTION_START_SERVICE)
-            ContextCompat.startForegroundService(applicationContext,restart)
-        } catch(t:Throwable) {
-            android.util.Log.e("BeastAgent","TASK_REMOVED_RESTART_FAILED",t)
-        }
+        // Keep the started foreground service independent of the Activity task.
+        // stopWithTask=false + START_STICKY lets Android retain/recreate this service
+        // without attempting a new camera-FGS launch from the background.
+        android.util.Log.w("BeastAgent","TASK_REMOVED_SERVICE_RETAINED")
         super.onTaskRemoved(rootIntent)
     }
 
