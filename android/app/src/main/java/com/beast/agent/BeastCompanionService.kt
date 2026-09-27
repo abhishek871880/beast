@@ -2,6 +2,7 @@ package com.beast.agent
 
 import android.companion.CompanionDeviceService
 import android.companion.AssociationInfo
+import android.companion.DevicePresenceEvent
 import android.content.Intent
 import android.util.Log
 import androidx.core.content.ContextCompat
