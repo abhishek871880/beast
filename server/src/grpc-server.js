@@ -31,11 +31,17 @@ function armCameraIdleTimer(id,reason="activity"){
     const current=cameraLifecycle.get(id);
     if(!current||current.generation!==generation||!["preparing","active"].includes(current.state))return;
     console.log("CAMERA_IDLE_TIMEOUT",id,JSON.stringify({generation,reason,at:Date.now()}));
+    if(!streams.has(id)){
+      console.warn("CAMERA_IDLE_WAITING_FOR_STREAM",id);
+      armCameraIdleTimer(id,"retry_no_stream");
+      return;
+    }
     cameraLifecycle.set(id,{state:"stopping",generation:generation+1,updatedAt:Date.now()});
     const r=cameraModule?.requestStop(id);
     if(!r.ok){
       cameraLifecycle.set(id,{state:current.state,generation:generation,updatedAt:Date.now()});
       console.warn("CAMERA_IDLE_STOP_FAILED",id,r.error||"unknown");
+      armCameraIdleTimer(id,"retry_stop_failed");
     }
   },CAMERA_IDLE_TIMEOUT_MS));
 }
@@ -135,8 +141,21 @@ function commandStream(call){
       if(m.event.type==="device.info"&&m.event.payloadJson?.length){
         try{
           const p=JSON.parse(Buffer.from(m.event.payloadJson).toString("utf8"));
+          const previousPid=d.metadata?.servicePid;
+          const processRecreated=previousPid!=null&&p.servicePid!=null&&String(previousPid)!==String(p.servicePid);
           d.metadata={...(d.metadata||{}),...p};
           d.lastSeenMs=Date.now();
+          if(processRecreated){
+            clearCameraIdleTimer(id);
+            d.cameraWebRtcActive=false;
+            delete d.cameraWebRtc;
+            cameraViewerSessions.delete(id);
+            const life=cameraLifecycle.get(id);
+            cameraLifecycle.set(id,{state:"stopped",generation:(life?.generation||0)+1,updatedAt:Date.now()});
+            console.log("CAMERA_PROCESS_RECREATED_RESET",id,JSON.stringify({previousPid,currentPid:p.servicePid}));
+          }else if(cameraLifecycle.get(id)?.state==="active"){
+            cameraActivity(id,"transport_reconnected");
+          }
           saveTenantData();
         }catch{}
       }
@@ -229,15 +248,13 @@ function commandStream(call){
     if(d){
       d.lastStreamDisconnectedAt=at;
       d.lastStreamDisconnectReason=reason;
-      // A WebRTC session cannot be considered reusable once the agent's
-      // command/signaling stream is gone. Clear readiness immediately so a
-      // fresh /camera/prepare request is sent to the newly connected agent.
-      d.cameraWebRtcActive=false;
-      delete d.cameraWebRtc;
+      // A transient gRPC transport disconnect is NOT a camera-session stop.
+      // Keep the Android/WebRTC session and its 60s lease alive. When the
+      // stream reconnects, device.info compares the service PID; only a real
+      // Android service/process recreation invalidates the old WebRTC state.
       if(cameraLifecycle.get(id)?.state!=="stopping"){
-        cameraLifecycle.set(id,{state:"stopped",generation:cameraLifecycle.get(id)?.generation||0,updatedAt:at});
+        d.cameraTransportLostAt=at;
       }
-      cameraViewerSessions.delete(id);
       saveTenantData();
     }
     if(id&&streams.get(id)===call)streams.delete(id);
