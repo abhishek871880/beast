@@ -1329,3 +1329,64 @@ cleanup() now:
 - Then test active camera refresh/re-entry and Back/re-entry.
 - Do not mark this fix successful until the physical TECNO confirms all of the above.
 
+## 2026-09-27 - SECOND PHYSICAL TEST: ROOT CAUSE NARROWED TO TRANSPORT/LIFECYCLE COUPLING
+
+### User physical result
+- Current 0.5.21 APK test:
+  - Camera opened successfully while Beast was open.
+  - User waited about 1 minute, but the camera did NOT automatically stop in this run.
+  - Panel refresh -> camera opened again.
+  - Another refresh -> camera opened again.
+  - Another refresh -> camera opened again.
+  - On the fourth attempt the panel eventually remained at camera preparation.
+  - Removing Beast from Recents finally turned the camera indicator off.
+  - A subsequent camera request while Beast was not open did not start the camera.
+  - During most of the sequence the physical camera remained active.
+
+### Server log evidence
+- At 23:05:29 a camera session prepared successfully.
+- The Android command stream disconnected at 23:06:19 after only 50.074 seconds.
+- The server then opened a new stream at 23:06:21 and received CAMERA_REQUEST_STOP followed immediately by CAMERA_REQUEST_PREPARE.
+- The old camera.webrtc.stopped arrived after the new prepare and was logged CAMERA_STOP_STALE_IGNORED.
+- A later command stream lasted about 4m08s while camera/WebRTC remained active, then disconnected normally.
+- Later stream churn included a short ~12s stream and duplicate CAMERA_REQUEST_PREPARE commands.
+- The exact 50-second disconnect explains why the browser-owned 60-second lease could disappear before its timeout: server stream cleanup was previously converting a transport disconnect into camera lifecycle stopped.
+
+### Root cause identified
+- gRPC command-stream disconnect is a transport event, not proof that the Android camera/WebRTC session stopped.
+- Previous server cleanup immediately cleared cameraWebRtc state, deleted viewer state, and changed camera lifecycle to stopped on every stream disconnect.
+- If the Android service survived the transport reconnect, the WebRTC session could remain physically active while the server forgot it.
+- A later PREPARE could then target an already-running WebRTC session. Android startWebRtc() correctly returns SESSION_ALREADY_PREPARED, but that path does not emit a fresh camera.webrtc.ready event, leaving the server/browser lifecycle vulnerable to a permanent Preparing state.
+- This also explains the earlier observed "camera indicator ON but Preparing camera session" behavior.
+
+### Server/admin fix now applied
+- grpc-server.js:
+  - Transport disconnect no longer automatically stops/invalidates the camera session.
+  - Existing camera/WebRTC state and lifecycle are preserved across transient gRPC reconnects.
+  - device.info now compares the Android service PID. A real service/process recreation invalidates the old camera/WebRTC state and increments the lifecycle generation.
+  - The 60-second camera inactivity lease is now server-authoritative.
+  - Lease resets only on camera/user activity such as prepare/reuse, viewer connection/start, answer/ICE/media-state/switch-camera messages.
+  - If the control stream is temporarily unavailable at timeout, the server retries the STOP instead of abandoning the lease.
+  - Browser refresh no longer sends a second CAMERA_REQUEST_STOP from its local timer; the server owns the actual stop, preventing duplicate STOP/PREPARE races.
+  - Lifecycle generation checks prevent an old timeout from stopping a newer camera session.
+- Android WebRTC cleanup fix from the previous checkpoint remains in place: PeerConnectionFactory and EglBase are now released during cleanup.
+
+### Runtime verification
+- node --check passed for grpc-server.js and camera-module.js.
+- Canonical server was force-restarted after the patch.
+- Live ports confirmed: 127.0.0.1:8789 and 0.0.0.0:50053.
+- New server process PID observed: 33380.
+- cloudflared stop warning remains an unrelated startup-script issue (Access Denied); server itself starts correctly.
+
+### Next physical test
+- No new APK installation is required for this server/admin fix; use the currently installed 0.5.21 APK.
+- Refresh the admin panel once so it loads the new server/admin code.
+- Open Camera.
+- Verify camera works.
+- Leave it completely untouched for 60 seconds: camera/privacy indicator MUST turn off.
+- Device/control connection should remain usable across any gRPC reconnect.
+- Immediately reopen Camera after timeout: it must prepare and work.
+- Refresh the panel during an active camera session: it must not physically stop/recreate the Android camera session.
+- Repeat refresh/re-entry several times; no duplicate PREPARE-induced Preparing hang.
+- Remove Beast from Recents only as a separate background-retention test, not as part of the normal 60-second test.
+- If failure occurs, the most useful evidence is the exact time of the failure so server STREAM_OPEN/DISCONNECT and CAMERA_IDLE_TIMEOUT events can be correlated.
