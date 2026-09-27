@@ -139,9 +139,11 @@ class MainActivity : ComponentActivity() {
     private fun lp(top:Int=0)=LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,top,0,0)}
     private fun box()=android.graphics.drawable.GradientDrawable().apply{setColor(Color.rgb(17,21,26));cornerRadius=16f;setStroke(1,Color.rgb(45,52,64))}
 
-    override fun onNewIntent(intent:Intent?){
+    override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent)
-        if(intent!=null){setIntent(intent);android.util.Log.i("BeastCamera","CAMERA_REQUEST_INTENT_DELIVERED");handlePendingCameraRequest()}
+        setIntent(intent)
+        android.util.Log.i("BeastCamera","CAMERA_REQUEST_INTENT_DELIVERED")
+        handlePendingCameraRequest()
     }
 
     override fun onResume(){
