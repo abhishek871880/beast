@@ -177,6 +177,7 @@ function commandStream(call){
           console.log("CAMERA_STOP_STALE_IGNORED",id,life.generation);
         }else{
           cameraLifecycle.set(id,{state:"stopped",generation:life?.generation||0,updatedAt:Date.now()});
+          clearCameraIdleTimer(id);
           d.cameraWebRtcActive=false;delete d.cameraWebRtc;cameraViewerSessions.delete(id);d.lastSeenMs=Date.now();saveTenantData();
           const ws=cameraSockets.get(id);if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"camera_stopped"}));
         }
@@ -280,7 +281,7 @@ function attachCameraWebSocket(server){
         cameraSockets.set(id,ws);
         const d=devices.get(id);
         ws.send(JSON.stringify({type:"ready",deviceId:id}));
-        const life=cameraLifecycle.get(id);if(d?.cameraWebRtcActive&&d.cameraWebRtc&&life?.state==="active")ws.send(JSON.stringify({type:"camera_ready",details:d.cameraWebRtc}));
+        const life=cameraLifecycle.get(id);if(d?.cameraWebRtcActive&&d.cameraWebRtc&&life?.state==="active"){ws.send(JSON.stringify({type:"camera_ready",details:d.cameraWebRtc}));armCameraIdleTimer(id,"viewer_connected");}
         ws.on("message",raw=>{
           try{
             const msg=JSON.parse(raw.toString());
