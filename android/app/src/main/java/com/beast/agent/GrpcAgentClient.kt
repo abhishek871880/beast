@@ -7,7 +7,9 @@ import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
 import com.beast.agent.proto.*
-import io.grpc.ManagedChannel\nimport io.grpc.Status\nimport java.util.UUID
+import io.grpc.ManagedChannel
+import io.grpc.Status
+import java.util.UUID
 import io.grpc.okhttp.OkHttpChannelBuilder
 import io.grpc.stub.ClientResponseObserver
 import io.grpc.stub.ClientCallStreamObserver
@@ -55,6 +57,9 @@ class GrpcAgentClient(context: Context, private val host: String, private val po
     }
     fun connectCommandStream(onCommand: (String, String, ByteArray) -> Unit, onDisconnected: () -> Unit): CountDownLatch {
         val latch=CountDownLatch(1)
+        streamAttemptId=UUID.randomUUID().toString()
+        streamStartedAt=System.currentTimeMillis()
+        recordTransport("stream_start")
         disconnectedLatch=latch
         val responseObserver=object:ClientResponseObserver<AgentMessage,ServerMessage>{
             override fun beforeStart(requestStream:ClientCallStreamObserver<AgentMessage>){
