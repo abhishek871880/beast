@@ -467,3 +467,11 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Admin JavaScript and server syntax checks passed. Server restarted on canonical ports 8789/50053 and served page was verified to contain cameraMediaEnabled, media-state signaling and stats code.
 - Android APK source/build remains versionCode 15 / versionName 0.5.10-media-toggle. No Android source change was needed for this browser-side decoupling pass; existing APK already contains the Android sender-control implementation.
 - Next physical validation must verify: open Camera with switch OFF -> camera session becomes WARM without transmitted media; stats should remain ~0 RX; ON -> stats rise and live video appears; OFF -> stats drop to ~0 while session remains connected; ON again -> stats resume without a new camera session; rapid toggles; 60-second idle -> actual session stops.
+
+
+## 2026-09-27 — Camera control-lifecycle checkpoint
+- Canonical Android source is now versionCode 26 / 0.5.21-camera-control-lifecycle.
+- Latest APK was built from isolated workspace C:\Users\MPEZ\.beast-workspace\beast-build-camera-fix because the canonical app/build intermediates had a Windows file lock. The isolated build succeeded and the APK was copied back to the canonical output path.
+- SHA-256: d5395e7c340a28c1d9d913e8c6291df00740b1c1e6d8a7edc14c3b5506d86dd0.
+- Latest physical failure is documented in BEAST_MASTER_HANDOFF.md: the 60-second camera shutdown works, but the TECNO then goes Offline. Do not treat this as solved until 0.5.21 is physically tested.
+- Recovery rule: preserve the isolated-build technique if Windows locks canonical Gradle intermediates; do not delete or replace canonical source/build configuration merely to clear a lock.
