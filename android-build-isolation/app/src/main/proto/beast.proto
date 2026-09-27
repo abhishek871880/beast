@@ -1,0 +1,21 @@
+syntax = "proto3";
+package beast.v1;
+option java_multiple_files = true;
+option java_package = "com.beast.agent.proto";
+
+service DeviceService {
+  rpc Enroll(EnrollRequest) returns (EnrollResponse);
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  rpc CommandStream(stream AgentMessage) returns (stream ServerMessage);
+}
+message EnrollRequest { string device_id=1; string name=2; string agent_version=3; repeated string modules=4; string enrollment_code=5; }
+message EnrollResponse { bool ok=1; string device_token=2; Device device=3; string error=4; }
+message HeartbeatRequest { string device_id=1; string agent_version=2; repeated string modules=3; int64 unix_ms=4; }
+message HeartbeatResponse { bool ok=1; int64 server_unix_ms=2; }
+message AgentMessage { string device_id=1; oneof payload { HeartbeatRequest heartbeat=2; CommandResult command_result=3; Event event=4; CameraFrame camera_frame=5; } }
+message ServerMessage { oneof payload { Command command=1; HeartbeatResponse heartbeat=2; } }
+message Command { string command_id=1; string type=2; bytes payload_json=3; }
+message CommandResult { string command_id=1; bool ok=2; bytes payload_json=3; string error=4; }
+message Event { string type=1; bytes payload_json=2; int64 unix_ms=3; }
+message CameraFrame { string device_id=1; bytes jpeg=2; int64 unix_ms=3; int32 width=4; int32 height=5; }
+message Device { string device_id=1; string name=2; string agent_version=3; repeated string modules=4; int64 last_seen_ms=5; }

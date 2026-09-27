@@ -1,0 +1,1 @@
+const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8').replace('if(n==1 || n%30L==0L)','if(n==1L || n%30L==0L)');fs.writeFileSync(p,s);console.log('FRAME_TYPE_FIXED');
