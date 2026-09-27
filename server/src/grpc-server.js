@@ -296,6 +296,7 @@ function attachCameraWebSocket(server){
                   ws.send(JSON.stringify({type:"error",error:"stale_viewer_session"}));return;
                 }
               }
+              cameraActivity(id,"viewer_"+msg.type);
               const sent=sendCommand(id,"WEBRTC_SIGNAL",msg);
               if(!sent)ws.send(JSON.stringify({type:"error",error:"device_not_connected"}));
             }else if(msg.type==="stop"){
@@ -413,7 +414,7 @@ function adminServer(){return http.createServer(async(req,res)=>{
     // A reusable camera session is valid only while the agent's command stream
     // is actually connected. Never trust persisted/in-memory WebRTC readiness alone.
     const reusable=previous?.state==="active"&&streams.has(id)&&device?.cameraWebRtcActive&&device?.cameraWebRtc;
-    if(reusable)return json(res,200,{ok:true,reused:true,state:"active"});const generation=(previous?.generation||0)+1;cameraLifecycle.set(id,{state:"preparing",generation,updatedAt:Date.now()});const r=cameraModule.requestPrepare(id,body.facing);if(!r.ok)cameraLifecycle.set(id,{state:previous?.state||"stopped",generation,updatedAt:Date.now()});return json(res,r.ok?202:409,r);
+    if(reusable){cameraActivity(id,"prepare_reuse");return json(res,200,{ok:true,reused:true,state:"active"});}const generation=(previous?.generation||0)+1;cameraLifecycle.set(id,{state:"preparing",generation,updatedAt:Date.now()});const r=cameraModule.requestPrepare(id,body.facing);if(r.ok)armCameraIdleTimer(id,"prepare");else cameraLifecycle.set(id,{state:previous?.state||"stopped",generation,updatedAt:Date.now()});return json(res,r.ok?202:409,r);
   }
   const start=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/start$/);
   if(req.method==='POST'&&start){
@@ -446,7 +447,7 @@ function adminServer(){return http.createServer(async(req,res)=>{
   const snap=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/snapshot$/);
   if(req.method==='GET'&&snap){const id=decodeURIComponent(snap[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});const f=cameraFrames.get(id);if(!f)return json(res,404,{ok:false,error:'no_frame'});res.writeHead(200,{'content-type':'image/jpeg','cache-control':'no-store'});return res.end(f.jpeg);}
   const stop=url.pathname.match(/^\/api\/device\/([^/]+)\/camera\/stop$/);
-  if(req.method==='POST'&&stop){const id=decodeURIComponent(stop[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});const previous=cameraLifecycle.get(id);const generation=(previous?.generation||0)+1;cameraLifecycle.set(id,{state:"stopping",generation,updatedAt:Date.now()});const r=cameraModule.requestStop(id);if(!r.ok)cameraLifecycle.set(id,{state:previous?.state||"stopped",generation,updatedAt:Date.now()});return json(res,r.ok?202:409,r);}
+  if(req.method==='POST'&&stop){const id=decodeURIComponent(stop[1]);if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});clearCameraIdleTimer(id);const previous=cameraLifecycle.get(id);const generation=(previous?.generation||0)+1;cameraLifecycle.set(id,{state:"stopping",generation,updatedAt:Date.now()});const r=cameraModule.requestStop(id);if(!r.ok)cameraLifecycle.set(id,{state:previous?.state||"stopped",generation,updatedAt:Date.now()});return json(res,r.ok?202:409,r);}
   if(req.method==='GET'&&url.pathname.startsWith('/api/camera/')){
     const id=decodeURIComponent(url.pathname.split('/')[3]||'');if(!allowedDevice(sess,id))return json(res,403,{ok:false,error:'forbidden'});
     return json(res,200,cameraModule.info(id));
