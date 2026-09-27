@@ -330,7 +330,10 @@ class MainActivity : ComponentActivity() {
         if(hasCameraPermission()){updatePermissionUi();return}
         ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.CAMERA),CAMERA_PERMISSION)
     }
-    private fun confirmCameraCommand(id:String){startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_CONFIRM_CAMERA).putExtra(CameraAgentService.EXTRA_COMMAND_ID,id))}
+    private fun confirmCameraCommand(id:String){
+        prepareCameraFgsIfPossible()
+        startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_CONFIRM_CAMERA).putExtra(CameraAgentService.EXTRA_COMMAND_ID,id))
+    }
     private fun denyCameraCommand(id:String){startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_DENY_CAMERA).putExtra(CameraAgentService.EXTRA_COMMAND_ID,id))}
     private fun hasCameraPermission()=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
 
