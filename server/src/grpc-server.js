@@ -153,8 +153,6 @@ function commandStream(call){
             const life=cameraLifecycle.get(id);
             cameraLifecycle.set(id,{state:"stopped",generation:(life?.generation||0)+1,updatedAt:Date.now()});
             console.log("CAMERA_PROCESS_RECREATED_RESET",id,JSON.stringify({previousPid,currentPid:p.servicePid}));
-          }else if(cameraLifecycle.get(id)?.state==="active"){
-            cameraActivity(id,"transport_reconnected");
           }
           saveTenantData();
         }catch{}
