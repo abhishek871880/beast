@@ -200,7 +200,20 @@ function commandStream(call){
     const meta={connectedAt,disconnectedAt:at,disconnectReason:reason,peer:typeof call.getPeer==='function'?call.getPeer():null};
     if(id)streamMeta.set(id,meta);
     const d=id&&devices.get(id);
-    if(d){d.lastStreamDisconnectedAt=at;d.lastStreamDisconnectReason=reason;}
+    if(d){
+      d.lastStreamDisconnectedAt=at;
+      d.lastStreamDisconnectReason=reason;
+      // A WebRTC session cannot be considered reusable once the agent's
+      // command/signaling stream is gone. Clear readiness immediately so a
+      // fresh /camera/prepare request is sent to the newly connected agent.
+      d.cameraWebRtcActive=false;
+      delete d.cameraWebRtc;
+      if(cameraLifecycle.get(id)?.state!=="stopping"){
+        cameraLifecycle.set(id,{state:"stopped",generation:cameraLifecycle.get(id)?.generation||0,updatedAt:at});
+      }
+      cameraViewerSessions.delete(id);
+      saveTenantData();
+    }
     if(id&&streams.get(id)===call)streams.delete(id);
     console.log('STREAM_DISCONNECT',JSON.stringify({deviceId:id,reason,durationMs,error:error?{message:error.message,code:error.code,details:error.details}:null,at,peer:meta.peer}));
   };
