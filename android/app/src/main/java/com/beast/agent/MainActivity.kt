@@ -192,6 +192,19 @@ class MainActivity : ComponentActivity() {
         handlePendingCameraRequest()
     }
 
+    override fun onStart(){
+        super.onStart()
+        getSharedPreferences("beast",MODE_PRIVATE).edit().putBoolean("app_visible",true).apply()
+        if(enrolled){
+            try{
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_ACTIVITY_VISIBLE)
+                )
+            }catch(t:Throwable){ android.util.Log.e("BeastFGS","ACTIVITY_VISIBLE_SIGNAL_FAILED",t) }
+        }
+    }
+
     override fun onResume(){
         super.onResume()
         getSharedPreferences("beast",MODE_PRIVATE).edit().putBoolean("app_visible",true).apply()
@@ -368,9 +381,14 @@ class MainActivity : ComponentActivity() {
             else->"Offline"
         }
     }    private fun postStatus(title:String,subtitle:String){if(!::status.isInitialized)return;status.text=title;detail.text=subtitle}
-    override fun onPause(){
-        getSharedPreferences("beast",MODE_PRIVATE).edit().putBoolean("app_visible",false).apply()
-        super.onPause()
+    override fun onStop(){
+        if(isFinishing || isChangingConfigurations || !hasWindowFocus()){
+            getSharedPreferences("beast",MODE_PRIVATE).edit().putBoolean("app_visible",false).apply()
+        }
+        try{
+            startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_ACTIVITY_HIDDEN))
+        }catch(t:Throwable){ android.util.Log.e("BeastFGS","ACTIVITY_HIDDEN_SIGNAL_FAILED",t) }
+        super.onStop()
     }
 
     override fun onDestroy(){client?.close();connectionJob?.cancel();super.onDestroy()}

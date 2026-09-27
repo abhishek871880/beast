@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.5.19-camera-fgs-reprepare"
+        versionCode = 25
+        versionName = "0.5.20-camera-service-process"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {
