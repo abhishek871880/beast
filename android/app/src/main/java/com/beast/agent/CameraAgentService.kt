@@ -33,6 +33,7 @@ class CameraAgentService: LifecycleService() {
         const val ACTION_DENY_CAMERA="com.beast.agent.DENY_CAMERA"
         const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"
         const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"
+        const val ACTION_TEST_NOTIFICATION="com.beast.agent.TEST_NOTIFICATION"
         const val ACTION_PREPARE_CAMERA_FGS="com.beast.agent.PREPARE_CAMERA_FGS"
         const val ACTION_ACTIVITY_VISIBLE="com.beast.agent.ACTIVITY_VISIBLE"
         const val ACTION_ACTIVITY_HIDDEN="com.beast.agent.ACTIVITY_HIDDEN"
@@ -105,6 +106,9 @@ class CameraAgentService: LifecycleService() {
             ACTION_ACTIVITY_HIDDEN->{
                 activityVisible=false
                 android.util.Log.i("BeastFGS","ACTIVITY_HIDDEN")
+            }
+            ACTION_TEST_NOTIFICATION->{
+                requestCamera("TEST_NOTIFICATION", "{}".toByteArray())
             }
             ACTION_TEST_CAMERA->{
                 android.util.Log.i("BeastCamera","TEST_CAMERA received")
