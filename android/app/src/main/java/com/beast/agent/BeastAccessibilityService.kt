@@ -2,6 +2,7 @@ package com.beast.agent
 
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 
 /**
  * User-enabled accessibility channel reserved for Beast remote-control/VNC input.
