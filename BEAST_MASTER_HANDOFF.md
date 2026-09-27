@@ -993,3 +993,11 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Added server stream diagnostics: STREAM_OPEN, STREAM_DISCONNECT with reason/error, STREAM_CLOSE. 
 - Final corrected APK build 2026-09-27 07:59:02, size 21,285,628 bytes, SHA-256 22e8330adfa1c47e5303813edaf907b44585d43a89ad04302a836a4d44a1c0e4. 
 - Physical TECNO transport root cause is still not declared solved solely from emulator evidence. The server previously captured the physical device stream ending with reason=end after real heartbeats; the next physical run should use the new persistent Android diagnostics to identify the preceding Android event if the stream drops again.
+
+## 2026-09-27 - Device Admin lifecycle hardening
+- Added BeastDeviceAdminService using Android's DeviceAdminService API and declared it with BIND_DEVICE_ADMIN + ACTION_DEVICE_ADMIN_SERVICE. When an active Device Admin is present, it requests the normal CameraAgentService start without requiring MainActivity.
+- This is an Android-supported lifecycle anchor; Android documents DeviceAdminService as a mechanism for active admin integrations to keep the process bound/foreground and notes that non-DPC admins can use it starting Android 14.
+- Final debug APK build completed successfully at 2026-09-27 08:12:14 +05:30; size 21,285,672 bytes.
+- Emulator validation showed the existing Device Admin remains active and the agent connects with SYSTEM_EXEMPTED; however, after a reboot of the emulator the app remained in Android's stopped state until explicitly launched, so no service was running. This confirms the first-launch/stopped-state requirement must be distinguished from persistent post-initialization behavior.
+- Current physical TECNO screenshot showed Offline while the newly installed APK had not been opened. Android documents that a stopped package cannot self-start until explicit user action removes it from the stopped state. Therefore one manual launch of a freshly installed/updated client is required for initialization; this is not a camera test.
+- After that one initialization, MainActivity should not be required for normal gRPC transport. If the physical TECNO goes Offline again while the client UI remains closed, continue correlating Android transport diagnostics with server STREAM_DISCONNECT events before changing architecture.
