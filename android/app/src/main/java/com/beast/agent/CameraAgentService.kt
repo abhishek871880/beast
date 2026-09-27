@@ -75,7 +75,11 @@ class CameraAgentService: LifecycleService() {
             else
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             android.util.Log.i("BeastFGS","FGS eligibility owner=" + managed + " admin=" + admin + " includeCamera=" + includeCamera + " type=" + type)
-            if(includeCamera && Build.VERSION.SDK_INT>=30) type=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            if(includeCamera && Build.VERSION.SDK_INT>=30){
+                val cameraType=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                val systemExempted=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+                type = if(Build.VERSION.SDK_INT>=34 && managed && admin) type or cameraType or systemExempted else type or cameraType
+            }
             ServiceCompat.startForeground(this,NOTIFY_ID,n,type)
         } else startForeground(NOTIFY_ID,n)
     }
