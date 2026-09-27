@@ -4,5 +4,5 @@
     android:accessibilityFeedbackType="feedbackGeneric"
     android:notificationTimeout="100"
     android:canRetrieveWindowContent="true"
-    android:description="@string/app_name"
+    android:description="Beast remote control accessibility service"
     android:settingsActivity="com.beast.agent.MainActivity" />
