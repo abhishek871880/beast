@@ -25,6 +25,7 @@ class CameraAgentService: LifecycleService() {
     private var cameraWatchJob:Job?=null
     private var pendingStartCommand:String?=null
     @Volatile private var cameraFgsPrepared=false
+    @Volatile private var activityVisible=false
 
     companion object {
         const val ACTION_START_SERVICE="com.beast.agent.START_SERVICE"
@@ -85,12 +86,27 @@ class CameraAgentService: LifecycleService() {
             ACTION_DENY_CAMERA->intent.getStringExtra(EXTRA_COMMAND_ID)?.let{deny(it)}
             ACTION_REFRESH_STATUS->client?.let{sendCameraPermission(it)}
             ACTION_PREPARE_CAMERA_FGS->prepareCameraForeground()
+            ACTION_ACTIVITY_VISIBLE->{
+                activityVisible=true
+                android.util.Log.i("BeastFGS","ACTIVITY_VISIBLE")
+                prepareCameraForegroundIfNeeded()
+            }
+            ACTION_ACTIVITY_HIDDEN->{
+                activityVisible=false
+                android.util.Log.i("BeastFGS","ACTIVITY_HIDDEN")
+            }
             ACTION_TEST_CAMERA->{
                 android.util.Log.i("BeastCamera","TEST_CAMERA received")
                 if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera("back",null) else android.util.Log.e("BeastCamera","TEST_CAMERA permission denied")
             }
         }
         return START_STICKY
+    }
+
+    private fun prepareCameraForegroundIfNeeded(){
+        if(activityVisible && !cameraFgsPrepared && ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+            prepareCameraForeground()
+        }
     }
 
     private fun prepareCameraForeground(){
@@ -245,12 +261,15 @@ class CameraAgentService: LifecycleService() {
         // open, prepare the CAMERA FGS synchronously before touching WebRTC. This closes
         // the old fire-and-forget race where CONFIRM_CAMERA could reach startWebRtc()
         // before ACTION_PREPARE_CAMERA_FGS had completed.
+        if(!cameraFgsPrepared && activityVisible){
+            android.util.Log.i("BeastFGS","VISIBLE_REPREPARE_BEFORE_CAMERA")
+            prepareCameraForeground()
+        }
         if(!cameraFgsPrepared){
-            val visible=getSharedPreferences("beast",MODE_PRIVATE).getBoolean("app_visible",false)
-            if(visible){
-                android.util.Log.i("BeastFGS","APP_VISIBLE_REPREPARE_BEFORE_CAMERA")
-                prepareCameraForeground()
-            }
+            android.util.Log.w("BeastFGS","CAMERA_COMMAND_REJECTED_FGS_NOT_READY visible="+activityVisible)
+            client?.sendCommandResult(commandId,false,error="camera_fgs_not_ready_open_beast_agent")
+            sendCameraError(IllegalStateException("camera_fgs_not_ready_open_beast_agent"))
+            return
         }
         startWebRtc(facing,commandId)
     }
