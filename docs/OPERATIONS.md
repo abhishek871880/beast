@@ -7,12 +7,15 @@ Use server/ops/start/BeastStart.ps1 for the canonical runtime.
 Do not start a second Beast server on alternate ports unless debugging requires isolation.
 
 ## Validation
-Before declaring a camera change complete:
+Before declaring a camera or transport change complete:
 - Node syntax-check changed JavaScript.
 - Confirm HTTP 8789 and gRPC 50053 are listening.
 - Check server error output.
 - For Android changes, build the real app module and record the result.
 - Never claim phone behavior is verified without physical testing.
+- For an Offline/Online regression, identify the actual transition before changing code: capture Android service lifetime, BeastGrpc stream events, and the server-side stream connect/disconnect event for the same device.
+- An Offline panel badge alone is a symptom, not a root-cause diagnosis.
+- Do not prescribe OEM battery/autostart settings as the cause unless Android-side evidence supports that conclusion.
 
 ## Layout
 - admin/ — panel source and UI archives.
