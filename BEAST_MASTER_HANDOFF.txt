@@ -844,3 +844,14 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 The current committed source contains the full Android transport diagnostic implementation. GrpcAgentClient persists stream_start/stream_error/stream_completed/stream_close diagnostics with attempt ID, PID, timestamps, gRPC status and exception details; CameraAgentService persists service PID/start time and process recreation state; device.info sends that state to the server. Physical TECNO evidence shows the server observed a clean reason=end with error=null after normal heartbeat/device.info/camera traffic, but the final Android-local disconnect classification was not returned before that connection disappeared. Do not treat reason=end as a root cause.
 
 Current Android source version: versionCode 18 / 0.5.13-transport-diagnostics. The physically verified camera behavior baseline remains 0.5.10-media-toggle.
+
+
+2026-09-27 - Background camera request hardening / APK 0.5.14
+- Root cause confirmed in CameraAgentService.requestCamera(): background requests intentionally fell back to notification unless Device Owner. Active Device Admin could keep the agent FGS alive but was not admitted to the approved remote-camera path.
+- Minimal fix: with CAMERA permission plus previously granted explicit Beast remote-camera consent, active Device Admin may accept an administrator-approved camera request while MainActivity is backgrounded. Device Owner behavior is preserved.
+- Existing foreground-service/WebRTC lifecycle was preserved. No Accessibility auto-clicking or hidden camera-permission bypass was added.
+- Build source version: versionCode 19 / versionName 0.5.14-background-camera.
+- Direct canonical Gradle build hit a Windows AccessDenied lock in old merged-manifest intermediates; the same source built successfully from a clean temporary copy with assembleDebug.
+- Canonical APK: android/app/build/outputs/apk/debug/app-debug.apk
+- APK SHA-256: d4aa384fb916495023ffabe4c2bb5c8e539d67ded788d7c94d9fbb39518f75e4.
+- Physical TECNO background-camera verification is still required. Test explicit consent + Device Admin, background Beast, issue an approved camera request, verify camera starts without opening MainActivity, persists while backgrounded, and still obeys the 60-second shutdown.

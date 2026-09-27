@@ -1137,3 +1137,16 @@ This entry supersedes the older wording in the preceding `gRPC reliability inves
 - The physically verified camera architecture remains the 0.5.10-media-toggle baseline: reusable camera session, media transmission toggle, WebRTC stats, and 60-second inactivity shutdown.
 - The 0.5.13 build is a transport-diagnostics evolution of that Android source; it was not a camera architecture rewrite.
 - Do not confuse the physically verified camera baseline version with the current diagnostic APK version.
+
+
+## 2026-09-27 - Background camera request hardening / APK 0.5.14
+- Root cause of the current background-camera request failure was confirmed in CameraAgentService.requestCamera(): when the Activity was backgrounded, the service intentionally posted a notification unless the app was Device Owner. Active Device Admin alone could keep the agent FGS alive but was not allowed into the approved remote-camera path.
+- Minimal fix: if CAMERA permission is already granted and explicit Beast remote-camera consent was previously granted, an active Device Admin may now accept an administrator-approved camera request while MainActivity is backgrounded. Device Owner behavior is preserved.
+- The existing foreground-service/WebRTC architecture was not replaced. startAgentForeground(true) still promotes the already-running service with the CAMERA FGS type, then the existing WebRtcCameraStreamer/session lifecycle is used.
+- Without prior explicit remote-camera consent, the normal notification/user-review path remains. No Accessibility auto-clicking or hidden camera permission bypass was added.
+- Android source build version is now versionCode 19 / versionName 0.5.14-background-camera.
+- Direct canonical Gradle build hit a Windows AccessDenied lock on the old merged-manifest intermediate; source compilation itself was not failing. A clean temporary copy of the same Android source built successfully with assembleDebug.
+- Built APK was copied back to the canonical output: android/app/build/outputs/apk/debug/app-debug.apk.
+- APK SHA-256: d4aa384fb916495023ffabe4c2bb5c8e539d67ded788d7c94d9fbb39518f75e4.
+- This build is NOT yet physically verified for background camera on the TECNO phone. Required physical test: grant CAMERA + explicit remote-camera consent, enable Device Admin, close/background Beast, issue an approved Camera request from the panel, verify the camera starts without opening MainActivity, remains active while the app UI is backgrounded, and still obeys the existing 60-second inactivity shutdown.
+- If the physical test fails, collect the new Android/server transport and camera diagnostics before changing the lifecycle architecture.
