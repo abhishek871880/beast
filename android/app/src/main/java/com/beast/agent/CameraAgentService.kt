@@ -49,9 +49,11 @@ class CameraAgentService: LifecycleService() {
         val n=baseNotification(if(includeCamera)"Beast Camera active • Live streaming" else "Beast Agent active • Connected")
         if(Build.VERSION.SDK_INT>=29){
             val managed=BeastManagement.isDeviceOwner(this)
-            var type=if(managed && Build.VERSION.SDK_INT>=34)
+            val admin=BeastManagement.isDeviceAdmin(this)
+            var type=if((managed || admin) && Build.VERSION.SDK_INT>=34)
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
             else android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            android.util.Log.i("BeastFGS","SYSTEM_EXEMPTED eligibility owner=" + managed + " admin=" + admin)
             if(includeCamera) type=type or android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             ServiceCompat.startForeground(this,NOTIFY_ID,n,type)
         } else startForeground(NOTIFY_ID,n)

@@ -14,6 +14,11 @@ object BeastManagement {
         return dpm.isDeviceOwnerApp(context.packageName)
     }
 
+    fun isDeviceAdmin(context: Context): Boolean {
+        val dpm = context.getSystemService(DevicePolicyManager::class.java)
+        return dpm.isAdminActive(BeastDeviceAdminReceiver.component(context))
+    }
+
     fun provision(context: Context): Boolean {
         val dpm = context.getSystemService(DevicePolicyManager::class.java)
         if (!dpm.isDeviceOwnerApp(context.packageName)) return false
