@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.5.11-background-hardening"
+        versionCode = 17
+        versionName = "0.5.12-oem-background-reliability"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {

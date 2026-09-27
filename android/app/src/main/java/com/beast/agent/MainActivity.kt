@@ -202,6 +202,7 @@ class MainActivity : ComponentActivity() {
             if(value.length in 6..32 && value.matches(Regex("[A-Fa-f0-9]+"))) codeInput.setText(value.uppercase())
         }
         updatePermissionUi()
+        refreshBackgroundStatus()
     }    private fun enrollAndConnect(){
         val code=codeInput.text.toString().trim()
         if(code.length<6){postStatus("Enrollment code required","Enter the code from your administrator");return}
