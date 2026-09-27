@@ -1002,3 +1002,13 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - Physical TECNO verification remains the decisive test because the physical device is Android 16/TECNO and is not currently ADB-accessible.
 - Required physical setup/test: install 0.5.17; open Beast Agent once while visible; grant CAMERA if requested; ensure the Agent shows its persistent Beast Camera-ready notification; then background/lock the app and from the Beast panel tap Camera. Expected: device stays Online, camera starts, WebRTC connects, and the phone privacy indicator appears. After 60 seconds of no camera interaction, the actual camera indicator must disappear while the Beast camera-ready FGS notification can remain. Reopen Camera and verify it starts again without reopening the Agent UI.
 - For a fully cold-start camera after process death/reboot without first bringing Beast visibly up, the supported managed-device route is Device Owner provisioning; ordinary Device Admin is not sufficient for that Android camera while-in-use exemption.
+
+
+## LATEST CORRECTION — 2026-09-27 / APK 0.5.18
+- Latest experimental Android build is versionCode 23 / versionName 0.5.18-camera-fgs-camera-only.
+- Only Android FGS runtime-type handling changed from 0.5.17: camera preparation now promotes the already-running service to CAMERA-only rather than SYSTEM_EXEMPTED|CAMERA.
+- Emulator Android 16 verification passed: CAMERA FGS type 0x40 remained foreground after HOME and gRPC heartbeats/device.info continued.
+- Physical TECNO test is still pending; do not claim success.
+- Canonical APK SHA-256: BA11F75ED367B51FEEA6B16E433425EB10A802835326D3FFA7BA2B020FCA43CE.
+- Read docs/CAMERA_BACKGROUND_EXPERIMENTS.md before changing background-camera architecture. It records the Device Admin research reconciliation, 0.5.14 failure, 0.5.17 physical failure, 0.5.18 experiment, exact recovery points, and physical failure decision tree.
+- Recovery: backup/camera-working-0.5.10-20260927 -> 49d378cb0bc6f147bc4ccb7c920567bd64ded7b8.

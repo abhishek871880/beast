@@ -1167,3 +1167,20 @@ This entry supersedes the older wording in the preceding `gRPC reliability inves
 - Physical TECNO verification remains the decisive test because the physical device is Android 16/TECNO and is not currently ADB-accessible.
 - Required physical setup/test: install 0.5.17; open Beast Agent once while visible; grant CAMERA if requested; ensure the Agent shows its persistent Beast Camera-ready notification; then background/lock the app and from the Beast panel tap Camera. Expected: device stays Online, camera starts, WebRTC connects, and the phone privacy indicator appears. After 60 seconds of no camera interaction, the actual camera indicator must disappear while the Beast camera-ready FGS notification can remain. Reopen Camera and verify it starts again without reopening the Agent UI.
 - For a fully cold-start camera after process death/reboot without first bringing Beast visibly up, the supported managed-device route is Device Owner provisioning; ordinary Device Admin is not sufficient for that Android camera while-in-use exemption.
+
+
+## 2026-09-27 - BACKGROUND CAMERA EXPERIMENT C: APK 0.5.18 CAMERA-ONLY FGS
+- User reported the 0.5.17 physical TECNO test still went Offline after tapping Camera.
+- Research reconciliation: Android documentation says ordinary Device Admin qualifies for SYSTEM_EXEMPTED FGS, but the documented while-in-use camera background-start exemption specifically names Device Owner/DPC. The supported non-Device-Owner model is to create the camera FGS while the activity is visible and continue camera access after backgrounding.
+- 0.5.17 used SYSTEM_EXEMPTED|CAMERA when preparing the camera FGS. New hypothesis: isolate the camera FGS type from SYSTEM_EXEMPTED because Android supports updating runtime FGS types and CAMERA has its own permission/type.
+- 0.5.18 source change is intentionally one line in CameraAgentService.kt: when includeCamera is true on API 30+, runtime type becomes CAMERA only instead of OR-ing CAMERA into the existing transport type.
+- No WebRTC, gRPC, server, admin, camera session reuse, media toggle, or 60-second inactivity architecture was changed.
+- Android versionCode 23 / versionName 0.5.18-camera-fgs-camera-only.
+- Clean isolated Gradle build succeeded.
+- Canonical APK SHA-256: BA11F75ED367B51FEEA6B16E433425EB10A802835326D3FFA7BA2B020FCA43CE.
+- Android 16 emulator verification: camera FGS prepared while visible; runtime FGS type was 0x40 (CAMERA); after HOME the service remained foreground with 0x40 and gRPC heartbeats/device.info continued; no AndroidRuntime/FATAL exception observed.
+- Physical TECNO verification is still pending. Do not call 0.5.18 physically successful until the user tests the actual phone.
+- Full experiment record: docs/CAMERA_BACKGROUND_EXPERIMENTS.md.
+- Recovery branch for the physically verified camera baseline: backup/camera-working-0.5.10-20260927 -> 49d378cb0bc6f147bc4ccb7c920567bd64ded7b8.
+- Known-good pre-0.5.18 camera-FGS source: 7e26dfc033838c676dfdf6bc1ff0f480db83138a.
+- If 0.5.18 fails on TECNO, read persisted device.info/transport diagnostics and PID transitions before another camera architecture change. The next likely investigation is OEM process management versus a camera/WebRTC background-access failure; Device Owner remains the documented cold-start route.
