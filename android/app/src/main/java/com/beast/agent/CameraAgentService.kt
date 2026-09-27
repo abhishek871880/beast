@@ -102,6 +102,9 @@ class CameraAgentService: LifecycleService() {
             getSharedPreferences("beast",MODE_PRIVATE).edit()
                 .putBoolean("camera_fgs_prepared",true)
                 .putLong("camera_fgs_prepared_at",System.currentTimeMillis()).apply()
+            // Publish the new readiness state immediately so the panel's diagnostics
+            // reflect the actual post-recreation service state.
+            client?.let { sendDeviceInfo(it) }
             updateNotification("Beast Camera ready • camera inactive")
             android.util.Log.i("BeastFGS","CAMERA_FGS_PREPARED")
         }catch(t:Throwable){
