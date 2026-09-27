@@ -119,7 +119,8 @@ class GrpcAgentClient(context: Context, private val host: String, private val po
             else -> "Offline"
         }
         val battery=(appContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        val payload=JSONObject().put("model",Build.MODEL).put("manufacturer",Build.MANUFACTURER).put("android",Build.VERSION.RELEASE).put("sdk",Build.VERSION.SDK_INT).put("network",transport).put("networkConnected",connected).put("networkValidated",validated).put("battery",battery).put("agentVersion","0.5.6").put("deviceOwner",BeastManagement.isDeviceOwner(appContext)).toString()
+        val prefs=appContext.getSharedPreferences("beast",Context.MODE_PRIVATE)
+        val payload=JSONObject().put("model",Build.MODEL).put("manufacturer",Build.MANUFACTURER).put("android",Build.VERSION.RELEASE).put("sdk",Build.VERSION.SDK_INT).put("network",transport).put("networkConnected",connected).put("networkValidated",validated).put("battery",battery).put("agentVersion","0.5.6").put("deviceOwner",BeastManagement.isDeviceOwner(appContext)).put("servicePid",prefs.getInt("service_pid",android.os.Process.myPid())).put("serviceStartedAt",prefs.getLong("service_started_at",0L)).put("lastGrpcDisconnect",prefs.getString("last_grpc_disconnect","none")).put("lastGrpcDisconnectAt",prefs.getLong("last_grpc_disconnect_at",0L)).put("lastGrpcDiag",prefs.getString("last_grpc_diag","none")).toString()
         sendEvent("device.info",payload.toByteArray())
     }
 
