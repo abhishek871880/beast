@@ -985,3 +985,20 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - APK SHA-256: d4aa384fb916495023ffabe4c2bb5c8e539d67ded788d7c94d9fbb39518f75e4.
 - This build is NOT yet physically verified for background camera on the TECNO phone. Required physical test: grant CAMERA + explicit remote-camera consent, enable Device Admin, close/background Beast, issue an approved Camera request from the panel, verify the camera starts without opening MainActivity, remains active while the app UI is backgrounded, and still obeys the existing 60-second inactivity shutdown.
 - If the physical test fails, collect the new Android/server transport and camera diagnostics before changing the lifecycle architecture.
+
+## 2026-09-27 - BACKGROUND CAMERA ROOT-CAUSE CORRECTION / APK 0.5.17
+- Physical test of 0.5.14 showed the device going Offline when Camera was tapped. Source inspection plus current Android documentation identified the deeper issue: CameraAgentService was attempting to add the CAMERA foreground-service type at the moment a remote background camera request arrived.
+- Android 14+ treats CAMERA as a while-in-use capability. Ordinary Device Admin can qualify for SYSTEM_EXEMPTED FGS, but Device Admin does NOT make a cold background CAMERA FGS start equivalent to Device Owner. The documented camera while-in-use exemptions are narrower; Device Owner is the supported managed-device route.
+- The previous 0.5.14 Device Admin-only background-start change is therefore superseded and must not be treated as a reliable solution.
+- New solution: while Beast MainActivity is visibly running and CAMERA permission is granted, CameraAgentService is promoted once to a CAMERA-capable foreground service using ACTION_PREPARE_CAMERA_FGS. The service then retains that camera FGS capability while the UI goes into the background. Remote camera commands no longer attempt a cold CAMERA FGS promotion; they require the already-prepared camera FGS and start/reuse the existing WebRTC camera session inside it.
+- After CAMERA_REQUEST_STOP / the existing 60-second inactivity shutdown, the actual camera/WebRTC session stops but the CAMERA-capable FGS remains prepared, so a later remote request can start the camera without another background FGS-type transition.
+- If the Android process is recreated, cameraFgsPrepared is reset to false immediately; the persisted diagnostic state is also reset so the server cannot mistake stale state for a currently prepared camera FGS.
+- If a background request arrives without a prepared camera FGS, the agent now returns an explicit camera_background_fgs_not_prepared command error and camera.error event instead of trying the unsupported cold-start path and risking the previous Offline symptom.
+- device.info now reports deviceAdmin, cameraFgsPrepared, cameraFgsPreparedAt, lastCameraFgsError, and its timestamp, in addition to the existing transport/process diagnostics.
+- Current source/build version: versionCode 22 / versionName 0.5.17-camera-fgs-prewarm-diagnostics.
+- Canonical APK: android/app/build/outputs/apk/debug/app-debug.apk
+- SHA-256: f9987471b3f4513cfbd42003cc2cb2574ab6f6dcbed83bedb4d7e50fc2eee961
+- Clean temporary-copy Gradle build: BUILD SUCCESSFUL.
+- Physical TECNO verification remains the decisive test because the physical device is Android 16/TECNO and is not currently ADB-accessible.
+- Required physical setup/test: install 0.5.17; open Beast Agent once while visible; grant CAMERA if requested; ensure the Agent shows its persistent Beast Camera-ready notification; then background/lock the app and from the Beast panel tap Camera. Expected: device stays Online, camera starts, WebRTC connects, and the phone privacy indicator appears. After 60 seconds of no camera interaction, the actual camera indicator must disappear while the Beast camera-ready FGS notification can remain. Reopen Camera and verify it starts again without reopening the Agent UI.
+- For a fully cold-start camera after process death/reboot without first bringing Beast visibly up, the supported managed-device route is Device Owner provisioning; ordinary Device Admin is not sufficient for that Android camera while-in-use exemption.
