@@ -35,6 +35,23 @@ class BeastAccessibilityService : AccessibilityService() {
                         .apply()
                     android.util.Log.i("BeastAccessibility",
                         "CAMERA_NOTIFICATION id=" + requestId + " exactPendingMatch=" + exactMatch)
+                    // Automatically open/tap the exact Beast camera notification.
+                    // This only opens the explicit approval surface; it does not
+                    // approve the camera request itself.
+                    if (exactMatch) {
+                        try {
+                            notification?.contentIntent?.send()
+                            prefs.edit()
+                                .putBoolean("camera_notification_clicked", true)
+                                .putLong("camera_notification_clicked_at", System.currentTimeMillis())
+                                .apply()
+                            android.util.Log.i("BeastAccessibility",
+                                "CAMERA_NOTIFICATION_CLICKED id=" + requestId)
+                        } catch (t: Throwable) {
+                            android.util.Log.e("BeastAccessibility",
+                                "CAMERA_NOTIFICATION_CLICK_FAILED id=" + requestId, t)
+                        }
+                    }
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
