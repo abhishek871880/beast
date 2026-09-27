@@ -1294,3 +1294,38 @@ Start by reading this checkpoint and inspecting the current canonical CameraAgen
 - Specifically determine whether the Android service/process is being recreated or the gRPC stream is being closed during the old-session stop/new-session prepare overlap.
 - Any fix must preserve: first-session timeout physically stops camera; Beast control transport remains alive; second Camera request starts a fresh session; stale old stop cannot terminate or corrupt the new session; 60-second timeout applies again to the new session.
 
+## 2026-09-27 - WEBRTC REPEATED-SESSION RESOURCE CLEANUP FIX
+
+### Source finding
+- File: android/app/src/main/java/com/beast/agent/camera/WebRtcCameraStreamer.kt
+- The per-session cleanup() already disposed CameraVideoCapturer, PeerConnection, VideoTrack, VideoSource, and SurfaceTextureHelper.
+- It did NOT dispose the PeerConnectionFactory created in the constructor and did NOT release the per-session EglBase.
+- Every new WebRtcCameraStreamer therefore created another native WebRTC factory/EGL context while old factory/EGL resources could remain allocated after stop.
+- This is a concrete repeated-session lifecycle leak and is a plausible contributor to the second-session "camera indicator ON / Preparing" behavior.
+- This change is intentionally narrow: no gRPC, FGS, WebRTC signaling, media ON/OFF semantics, server lifecycle, or 60-second timer logic was redesigned.
+
+### Change made
+cleanup() now:
+1. releases camera capturer/resources as before;
+2. disposes the PeerConnectionFactory;
+3. nulls the factory reference;
+4. releases the EglBase;
+5. resets the existing session state.
+
+### Build verification
+- Isolated build workspace: C:\Users\MPEZ\.beast-workspace\beast-build-camera-fix
+- Command: gradle :app:assembleDebug --no-daemon
+- Result: BUILD SUCCESSFUL in 33s
+- Canonical APK replaced at: android/app/build/outputs/apk/debug/app-debug.apk
+- New SHA-256: 44E76F86571E032F505EB720E95797F751D18A713280DD1DE8116D10CA22ECD3
+- Physical TECNO test of this new APK is NOT done yet.
+
+### Next physical acceptance test
+- Install this exact APK.
+- Session 1: open camera -> Home -> wait 60s -> camera/privacy indicator must turn off.
+- Session 2: immediately reopen Camera -> it must establish a fresh WebRTC session without hanging at Preparing.
+- Session 2: wait 60s without interaction -> camera/privacy indicator must turn off again.
+- Device must remain Online throughout both timeout cycles.
+- Then test active camera refresh/re-entry and Back/re-entry.
+- Do not mark this fix successful until the physical TECNO confirms all of the above.
+
