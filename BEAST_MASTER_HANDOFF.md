@@ -965,3 +965,12 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Canonical HTTP 8789 and gRPC 50053 are listening. Unauthenticated direct APK-info access correctly returns 403; the route remains platform-admin/session protected as designed.
 - Platform Owner panel already contains the Client APK card and Download latest APK action pointing to /api/debug-apk; no separate upload/copy route is required.
 - Physical phone test is still pending. Do not claim Device Admin camera background success until the user tests this fresh APK on the real phone.
+
+
+## 2026-09-27 - Device Admin camera-FGS experiment validated and thread fix verified
+- Added a real MainActivity Device Admin activation control using Android ACTION_ADD_DEVICE_ADMIN; Device Owner remains excluded.
+- Fixed CameraStreamer LifecycleRegistry threading: both lifecycle start and stop transitions now execute on the Android main executor.
+- Android 16 emulator validation: normal Device Admin active, Device Owner Type -1, systemExempted selected with owner=false/admin=true, camera FGS active, camera opened, and JPEG frames produced.
+- Final emulator background validation: after HOME, CameraAgentService remained foreground with FGS types 0x440 and the camera remained an active com.beast.agent camera client. No recent Beast fatal exception was present after the lifecycle stop fix.
+- Final APK build: android/app/build/outputs/apk/debug/app-debug.apk; SHA-256 DA344C9520271019D9D34DDE3086F6CDBCA7FE58CAD3C078BE39556F3953AB30; size 21,285,592 bytes; build timestamp 2026-09-27 07:10:23 +05:30.
+- Existing Platform Owner Client APK panel route serves this canonical build output directly; no manual upload/copy step is required.
