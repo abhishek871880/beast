@@ -29,7 +29,7 @@ class GrpcAgentClient(context: Context, private val host: String, private val po
     private var commandObserver: StreamObserver<AgentMessage>? = null
     private var disconnectedLatch: CountDownLatch? = null
 
-    data class EnrollmentResult(val ok: Boolean, val error: String = "")
+    private var streamAttemptId:String?=null\n    private var streamStartedAt:Long=0L\n\n    data class EnrollmentResult(val ok: Boolean, val error: String = "")
 
     private fun deviceName():String {
         val m=Build.MODEL?.trim().orEmpty()
