@@ -36,7 +36,8 @@ class CameraAgentService: LifecycleService() {
         const val ACTION_PREPARE_CAMERA_FGS="com.beast.agent.PREPARE_CAMERA_FGS"
         const val ACTION_ACTIVITY_VISIBLE="com.beast.agent.ACTIVITY_VISIBLE"
         const val ACTION_ACTIVITY_HIDDEN="com.beast.agent.ACTIVITY_HIDDEN"
-        const val EXTRA_COMMAND_ID="command_id"\n        const val EXTRA_NOTIFICATION_TAP="notification_tap"
+        const val EXTRA_COMMAND_ID="command_id"
+        const val EXTRA_NOTIFICATION_TAP="notification_tap"
         const val CHANNEL="beast_agent"
         const val NOTIFY_ID=4101
         const val CAMERA_REQUEST_NOTIFICATION_ID=4102
@@ -234,7 +235,8 @@ class CameraAgentService: LifecycleService() {
         // Accessibility is intentionally not used to auto-click this approval.
         val open=Intent(this,CameraApprovalActivity::class.java).apply{
             flags=Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_COMMAND_ID,commandId)\n            putExtra(EXTRA_NOTIFICATION_TAP,true)
+            putExtra(EXTRA_COMMAND_ID,commandId)
+            putExtra(EXTRA_NOTIFICATION_TAP,true)
         }
         val visible=getSharedPreferences("beast",MODE_PRIVATE).getBoolean("app_visible",false)
         if(visible){
@@ -253,7 +255,8 @@ class CameraAgentService: LifecycleService() {
         // It goes directly to the already-running agent service; MainActivity is not opened.
         val cameraIntent=Intent(this,CameraAgentService::class.java).apply {
             action=ACTION_CONFIRM_CAMERA
-            putExtra(EXTRA_COMMAND_ID,commandId)\n            putExtra(EXTRA_NOTIFICATION_TAP,true)
+            putExtra(EXTRA_COMMAND_ID,commandId)
+            putExtra(EXTRA_NOTIFICATION_TAP,true)
         }
         val pi=if(Build.VERSION.SDK_INT>=26){
             PendingIntent.getForegroundService(this,commandId.hashCode(),cameraIntent,
@@ -287,7 +290,8 @@ class CameraAgentService: LifecycleService() {
         // open, prepare the CAMERA FGS synchronously before touching WebRTC. This closes
         // the old fire-and-forget race where CONFIRM_CAMERA could reach startWebRtc()
         // before ACTION_PREPARE_CAMERA_FGS had completed.
-        val remoteConsent=p.getBoolean("camera_remote_consent",false)\n        val explicitNotificationTap=notificationTap
+        val remoteConsent=p.getBoolean("camera_remote_consent",false)
+        val explicitNotificationTap=notificationTap
         // This service is already a running foreground service. Do not require the
         // Activity to be visible: promote the existing service to CAMERA FGS here.
         // Android permits additional FGS types to be added with another startForeground()
