@@ -180,13 +180,21 @@ function commandStream(call){
     }
   });
 
-  const cleanup=()=>{
-    for(const [id,s] of streams){
-      if(s===call)streams.delete(id);
+  const streamId=()=>{
+    for(const [id,s] of streams){if(s===call)return id;}
+    return null;
+  };
+  const cleanup=(reason,error)=>{
+    const id=streamId();
+    console.log('STREAM_DISCONNECT',JSON.stringify({deviceId:id,reason,error:error?{message:error.message,code:error.code,details:error.details}:null,at:Date.now()}));
+    for(const [sid,s] of streams){
+      if(s===call)streams.delete(sid);
     }
   };
-  call.on("end",()=>{cleanup();call.end();});
-  call.on("error",cleanup);
+  console.log('STREAM_OPEN',JSON.stringify({at:Date.now()}));
+  call.on("end",()=>{cleanup('end');call.end();});
+  call.on("error",e=>cleanup('error',e));
+  call.on("close",()=>console.log('STREAM_CLOSE',JSON.stringify({deviceId:streamId(),at:Date.now()})));
 }
 function sendCommand(deviceId,type,payload={}){
   const s=streams.get(deviceId);if(!s)return null;const commandId=crypto.randomUUID();
