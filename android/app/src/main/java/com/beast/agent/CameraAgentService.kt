@@ -228,7 +228,9 @@ class CameraAgentService: LifecycleService() {
         getSharedPreferences("beast",MODE_PRIVATE).edit()
             .putString("pending_camera_command",commandId)
             .putString("pending_camera_facing",facing).apply()
-        val open=Intent(this,MainActivity::class.java).apply{
+        // Notification fallback opens the dedicated user approval surface.
+        // Accessibility is intentionally not used to auto-click this approval.
+        val open=Intent(this,CameraApprovalActivity::class.java).apply{
             flags=Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_COMMAND_ID,commandId)
         }
