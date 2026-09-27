@@ -39,6 +39,8 @@ class CameraAgentService: LifecycleService() {
         const val EXTRA_COMMAND_ID="command_id"
         const val CHANNEL="beast_agent"
         const val NOTIFY_ID=4101
+        const val CAMERA_REQUEST_NOTIFICATION_ID=4102
+        const val EXTRA_CAMERA_NOTIFICATION_COMMAND_ID="beast_camera_command_id"
         private const val HOST=BeastServerConfig.HOST
         private const val PORT=BeastServerConfig.PORT
     }
