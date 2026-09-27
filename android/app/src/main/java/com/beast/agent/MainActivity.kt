@@ -207,7 +207,6 @@ class MainActivity : ComponentActivity() {
     }
     private fun prepareCameraFgsIfPossible(){
         if(!enrolled || !hasCameraPermission())return
-        if(!getSharedPreferences("beast",MODE_PRIVATE).getBoolean(CAMERA_REMOTE_CONSENT,false))return
         try{
             ContextCompat.startForegroundService(
                 this,
