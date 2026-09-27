@@ -1241,3 +1241,56 @@ File: server/src/grpc-server.js
 
 ### Exact next-chat starting instruction
 Start by reading this checkpoint and inspecting the current canonical CameraAgentService.kt, GrpcAgentClient.kt, grpc-server.js, camera-module.js, and runtime process/log state. Then install/test 0.5.21 on the physical TECNO. The primary question is: does camera timeout now release only camera resources while the persistent Beast gRPC/control service remains Online?
+
+## 2026-09-27 - PHYSICAL TECNO TEST: 0.5.21 SECOND-SESSION / TRANSPORT RACE
+
+### User physical result
+- 0.5.21 was physically tested on TECNO LK7k.
+- First camera session: camera opened successfully while the panel was being used.
+- User pressed Home; Beast remained in background.
+- After the first ~60-second inactivity lease, the camera/privacy indicator turned off as expected. This confirms the real camera timeout/shutdown still works in this build.
+- User then requested Camera again.
+- Second attempt showed "Preparing camera session..." while the Android camera privacy indicator was ON.
+- The second attempt did not automatically release the camera after another ~60 seconds.
+- Removing Beast from Recents finally turned the camera indicator off.
+- After that the device could still appear Online, so the persistent-control/FGS state and actual camera state were not synchronized.
+- Screenshot from the second-session state showed Camera permission granted, OFF UI, "Preparing camera session...", and the Android camera privacy indicator active.
+
+### Server evidence correlated to this test
+- Canonical server remained healthy on 127.0.0.1:8789 / 0.0.0.0:50053 with no server error output.
+- Relevant server event sequence observed:
+  - STREAM_OPEN
+  - CAMERA_REQUEST_PREPARE
+  - camera.webrtc.ready
+  - WebRTC signaling/media-state events
+  - STREAM_DISCONNECT reason=end
+  - STREAM_OPEN
+  - CAMERA_REQUEST_STOP
+  - CAMERA_REQUEST_PREPARE
+  - camera.webrtc.stopped
+  - CAMERA_STOP_STALE_IGNORED
+  - camera.webrtc.ready
+  - further WebRTC signaling/media-state events
+  - later STREAM_DISCONNECT reason=end
+  - final STREAM_OPEN lasted ~6.3 seconds and then STREAM_DISCONNECT reason=end
+- One long stream duration was ~263244 ms (~4.39 min), followed by a new stream. Another stream lasted ~6353 ms (~6.35 sec).
+- The server source only explicitly calls previous.end() when replacing an existing stream; no independent periodic server-side command-stream shutdown was found.
+- Therefore the observed stream churn is not yet attributed to a server-requested shutdown. Android-side transport/service lifecycle remains the primary investigation target.
+
+### Important race discovered
+- The admin panel's 60-second inactivity timer is in admin/index.html and calls:
+  setCameraUi(false) -> setCameraMediaEnabled(false) -> closeWebRtc() -> requestStopCameraSession(id).
+- The same admin code's openCameraModule() performs requestPrepareCameraSession(id), then immediately openWebRtc(id).
+- The device-detail refresh path can also call openWebRtc()/requestPrepareCameraSession() based on its current state.
+- During the physical test, CAMERA_REQUEST_STOP and the next CAMERA_REQUEST_PREPARE reached the server back-to-back.
+- The old camera.webrtc.stopped event then arrived after the new lifecycle was already "preparing", so the server correctly logged CAMERA_STOP_STALE_IGNORED.
+- This proves there is a real old-session-stop/new-session-prepare ordering race. It must be resolved carefully without destroying the intended session-reuse behavior.
+
+### Current diagnosis status
+- Do NOT claim the 0.5.21 transport/FGS issue solved.
+- Do NOT redesign WebRTC.
+- Do NOT change the 60-second requirement.
+- Next investigation should trace Android CameraAgentService lifecycle around stopCamera(), startAgentForeground(false), subsequent CAMERA_REQUEST_PREPARE, and GrpcAgentClient stream reconnect/disconnect events.
+- Specifically determine whether the Android service/process is being recreated or the gRPC stream is being closed during the old-session stop/new-session prepare overlap.
+- Any fix must preserve: first-session timeout physically stops camera; Beast control transport remains alive; second Camera request starts a fresh session; stale old stop cannot terminate or corrupt the new session; 60-second timeout applies again to the new session.
+
