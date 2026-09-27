@@ -855,3 +855,12 @@ Current Android source version: versionCode 18 / 0.5.13-transport-diagnostics. T
 - Canonical APK: android/app/build/outputs/apk/debug/app-debug.apk
 - APK SHA-256: d4aa384fb916495023ffabe4c2bb5c8e539d67ded788d7c94d9fbb39518f75e4.
 - Physical TECNO background-camera verification is still required. Test explicit consent + Device Admin, background Beast, issue an approved camera request, verify camera starts without opening MainActivity, persists while backgrounded, and still obeys the 60-second shutdown.
+
+2026-09-27 - BACKGROUND CAMERA ROOT-CAUSE CORRECTION / APK 0.5.17
+- 0.5.14 background camera attempt caused Offline behavior when Camera was tapped. Root cause correction: ordinary Device Admin does not provide the documented cold background CAMERA while-in-use exemption. The service was attempting to add CAMERA FGS type only when the remote request arrived.
+- New architecture: while MainActivity is visibly running and CAMERA permission is granted, promote CameraAgentService once to CAMERA-capable FGS using ACTION_PREPARE_CAMERA_FGS. Keep that FGS capability while the UI backgrounds. Remote camera requests then start/reuse WebRTC without another background CAMERA FGS promotion.
+- Camera stop/60-second expiry releases the actual camera/WebRTC session but keeps the CAMERA-capable FGS ready for the next approved request.
+- Process recreation resets cameraFgsPrepared=false and persisted state; missing prewarm returns explicit camera_background_fgs_not_prepared rather than attempting an unsupported cold start.
+- device.info now includes deviceAdmin, cameraFgsPrepared, preparation timestamps and last camera-FGS error fields.
+- Build: versionCode 22 / 0.5.17-camera-fgs-prewarm-diagnostics. SHA-256 f9987471b3f4513cfbd42003cc2cb2574ab6f6dcbed83bedb4d7e50fc2eee961.
+- Physical TECNO test required: install, open Beast Agent once visibly with CAMERA permission, verify Camera-ready persistent notification, background the app, tap Camera in panel, verify Online + camera + WebRTC, then verify 60-second camera shutdown and later re-entry.
