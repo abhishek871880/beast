@@ -56,6 +56,16 @@ class CameraAgentService: LifecycleService() {
         createChannel()
         BeastManagement.provision(this)
         startAgentForeground()
+        val initialPrefs=getSharedPreferences("beast",MODE_PRIVATE)
+        val initialCameraGranted=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
+        val initialRemoteConsent=initialPrefs.getBoolean("camera_remote_consent",false)
+        if(initialCameraGranted && initialRemoteConsent){
+            // When the service is first created from a visible Activity, prepare the
+            // CAMERA-capable FGS immediately. This is intentionally retained after the
+            // camera session stops so a later remote request does not need to create a
+            // camera FGS from the background.
+            prepareCameraForeground()
+        }
         connect()
     }
 
@@ -416,17 +426,15 @@ class CameraAgentService: LifecycleService() {
         try{camera?.stop()}catch(t:Throwable){android.util.Log.e("BeastCamera","STOP_FAILED",t)}
         camera=null
         runningCamera=false
-        try{
-            startAgentForeground(false)
-            cameraFgsPrepared=false
-            getSharedPreferences("beast",MODE_PRIVATE).edit()
-                .putBoolean("camera_fgs_prepared",false)
-                .putLong("camera_fgs_released_at",System.currentTimeMillis())
-                .apply()
-        }catch(t:Throwable){
-            android.util.Log.e("BeastFGS","CAMERA_FGS_RELEASE_FAILED",t)
+        // IMPORTANT: do not downgrade the long-lived service after a camera session.
+        // The CAMERA FGS capability was prepared while the app was visible and must
+        // remain available for the next remote request. Stopping WebRTC/camera releases
+        // the hardware; it does not need to remove the CAMERA service type.
+        if(cameraFgsPrepared){
+            updateNotification("Beast Agent active • Camera capability ready")
+        }else{
+            updateNotification("Beast Agent active • Connected")
         }
-        updateNotification("Beast Agent active • Connected")
         client?.sendEvent("camera.webrtc.stopped",ByteArray(0))
         commandId?.let{client?.sendCommandResult(it,true)}
     }
