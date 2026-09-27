@@ -222,11 +222,11 @@ class CameraAgentService: LifecycleService() {
         // Activity is backgrounded. Device Owner keeps the existing managed behavior;
         // active Device Admin uses the same tested FGS lifecycle path. Without consent,
         // keep the normal notification/user-review path.
+        // Background camera requests intentionally wait for the notification tap.
+        // Existing remote consent satisfies the camera-consent prerequisite but does
+        // not bypass the notification interaction.
         if(cameraGranted && consent){
-            getSharedPreferences("beast",MODE_PRIVATE).edit().putString("pending_camera_facing",facing).apply()
-            android.util.Log.i("BeastCamera","BACKGROUND_APPROVED owner="+deviceOwner+" admin="+deviceAdmin+" consent="+consent)
-            approve(commandId)
-            return
+            android.util.Log.i("BeastCamera","BACKGROUND_NOTIFICATION_REQUIRED owner="+deviceOwner+" admin="+deviceAdmin+" consent="+consent)
         }
         getSharedPreferences("beast",MODE_PRIVATE).edit()
             .putString("pending_camera_command",commandId)
