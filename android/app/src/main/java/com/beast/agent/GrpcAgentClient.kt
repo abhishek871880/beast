@@ -62,13 +62,20 @@ class GrpcAgentClient(context: Context, private val host: String, private val po
                 }
             }
             override fun onError(t:Throwable){
-                android.util.Log.e("BeastGrpc","STREAM_ERROR "+(t.message ?: t.javaClass.simpleName),t)
+                val reason=t.message ?: t.javaClass.simpleName
+                android.util.Log.e("BeastGrpc","STREAM_ERROR "+reason,t)
+                appContext.getSharedPreferences("beast",Context.MODE_PRIVATE).edit()
+                    .putString("last_grpc_disconnect","error:"+reason)
+                    .putLong("last_grpc_disconnect_at",System.currentTimeMillis()).apply()
                 commandObserver=null
                 latch.countDown()
                 onDisconnected()
             }
             override fun onCompleted(){
                 android.util.Log.w("BeastGrpc","STREAM_COMPLETED")
+                appContext.getSharedPreferences("beast",Context.MODE_PRIVATE).edit()
+                    .putString("last_grpc_disconnect","completed")
+                    .putLong("last_grpc_disconnect_at",System.currentTimeMillis()).apply()
                 commandObserver=null
                 latch.countDown()
                 onDisconnected()

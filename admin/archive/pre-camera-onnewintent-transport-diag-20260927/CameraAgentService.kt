@@ -1,0 +1,339 @@
+package com.beast.agent
+
+import android.Manifest
+import android.app.*
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.IBinder
+import org.json.JSONObject
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleService
+import com.beast.agent.camera.CameraStreamer
+import kotlinx.coroutines.*
+import java.util.concurrent.TimeUnit
+
+class CameraAgentService: LifecycleService() {
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
+    private var client:GrpcAgentClient?=null
+    private var camera:CameraStreamer?=null
+    private var webRtc:com.beast.agent.camera.WebRtcCameraStreamer?=null
+    private var commandJob:Job?=null
+    private var runningCamera=false
+    private var cameraWatchJob:Job?=null
+    private var pendingStartCommand:String?=null
+
+    companion object {
+        const val ACTION_START_SERVICE="com.beast.agent.START_SERVICE"
+        const val ACTION_CONFIRM_CAMERA="com.beast.agent.CONFIRM_CAMERA"
+        const val ACTION_DENY_CAMERA="com.beast.agent.DENY_CAMERA"
+        const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"
+        const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"
+        const val EXTRA_COMMAND_ID="command_id"
+        const val CHANNEL="beast_agent"
+        const val NOTIFY_ID=4101
+        private const val HOST=BeastServerConfig.HOST
+        private const val PORT=BeastServerConfig.PORT
+    }
+    override fun onCreate(){
+        super.onCreate()
+        createChannel()
+        BeastManagement.provision(this)
+        startAgentForeground()
+        connect()
+    }
+
+    private fun startAgentForeground(includeCamera:Boolean=false){
+        val n=baseNotification(if(includeCamera)"Beast Camera active • Live streaming" else "Beast Agent active • Connected")
+        if(Build.VERSION.SDK_INT>=29){
+            val managed=BeastManagement.isDeviceOwner(this)
+            val admin=BeastManagement.isDeviceAdmin(this)
+            // The persistent gRPC agent does not need systemExempted merely because
+            // Device Admin is active. Keep the transport on the ordinary data-sync
+            // FGS type; reserve systemExempted for the stronger Device Owner path.
+            var type=if(managed && Build.VERSION.SDK_INT>=34)
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+            else android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            android.util.Log.i("BeastFGS","FGS eligibility owner=" + managed + " admin=" + admin + " includeCamera=" + includeCamera + " type=" + type)
+            if(includeCamera) type=type or android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            ServiceCompat.startForeground(this,NOTIFY_ID,n,type)
+        } else startForeground(NOTIFY_ID,n)
+    }
+
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
+        when(intent?.action){
+            ACTION_CONFIRM_CAMERA->intent.getStringExtra(EXTRA_COMMAND_ID)?.let{approve(it)}
+            ACTION_DENY_CAMERA->intent.getStringExtra(EXTRA_COMMAND_ID)?.let{deny(it)}
+            ACTION_REFRESH_STATUS->client?.let{sendCameraPermission(it)}
+            ACTION_TEST_CAMERA->{
+                android.util.Log.i("BeastCamera","TEST_CAMERA received")
+                if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera("back",null) else android.util.Log.e("BeastCamera","TEST_CAMERA permission denied")
+            }
+        }
+        return START_STICKY
+    }
+    private fun connect(){
+        commandJob?.cancel()
+        // The service is the real long-lived transport owner. Do not rely on
+        // MainActivity having run after an APK update; always enforce the
+        // canonical endpoint before opening the stream.
+        getSharedPreferences("beast",MODE_PRIVATE).edit()
+            .putString("server_host",BeastServerConfig.HOST)
+            .putInt("server_port",BeastServerConfig.PORT)
+            .putBoolean("server_tls",BeastServerConfig.TLS)
+            .putInt("server_endpoint_version",BeastServerConfig.CONFIG_VERSION)
+            .apply()
+        commandJob=scope.launch{
+            var backoff=1000L
+            while(isActive){
+                var c:GrpcAgentClient?=null
+                try{
+                    val prefs=getSharedPreferences("beast",MODE_PRIVATE)
+                    val connectHost=prefs.getString("server_host",HOST) ?: HOST
+                    val connectPort=prefs.getInt("server_port",PORT)
+                    val connectTls=prefs.getBoolean("server_tls",false)
+                    android.util.Log.i("BeastGrpc","CONNECT "+connectHost+":"+connectPort+" tls="+connectTls)
+                    c=GrpcAgentClient(this@CameraAgentService,connectHost,connectPort,connectTls)
+                    client=c
+                    val disconnected=c.connectCommandStream({type,id,payload->
+                        when(type){
+                            "CAMERA_REQUEST_PREPARE"->requestCamera(id,payload)
+                            "CAMERA_REQUEST_START"->requestCamera(id,payload)
+                            "CAMERA_REQUEST_STOP"->stopCamera(id)
+                            "CAMERA_SNAPSHOT"->snapshot(id)
+                            "CAMERA_STATUS"->status(id)
+                            "WEBRTC_SIGNAL"->handleWebRtcSignal(payload)
+                            else->client?.sendCommandResult(id,true)
+                        }
+                    },{})
+                    backoff=1000L
+                    android.util.Log.i("BeastGrpc","STREAM_CONNECTED")
+                    sendDeviceInfo(c)
+                    sendCameraPermission(c)
+                    while(!disconnected.await(10,TimeUnit.SECONDS)){
+                        c.sendHeartbeat()
+                        sendDeviceInfo(c)
+                    }
+                    throw IllegalStateException("stream disconnected")
+                }catch(t:Exception){
+                    android.util.Log.e("BeastGrpc","CONNECT_FAILED "+(t.message ?: t.javaClass.simpleName),t)
+                    c?.close()
+                    if(isActive)delay(backoff)
+                    backoff=minOf(backoff*2,30000L)
+                }
+            }
+        }
+    }
+
+    private fun sendDeviceInfo(c:GrpcAgentClient){try{c.sendDeviceInfo()}catch(_:Exception){}}
+    private fun requestCamera(commandId:String,payload:ByteArray){
+        val facing=try{JSONObject(String(payload)).optString("facing","back")}catch(_:Throwable){"back"}
+        if(BeastManagement.isDeviceOwner(this) && ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+            getSharedPreferences("beast",MODE_PRIVATE).edit().putString("pending_camera_facing",facing).apply()
+            approve(commandId)
+            return
+        }
+        getSharedPreferences("beast",MODE_PRIVATE).edit()
+            .putString("pending_camera_command",commandId)
+            .putString("pending_camera_facing",facing).apply()
+        val open=Intent(this,MainActivity::class.java).apply{
+            flags=Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_COMMAND_ID,commandId)
+        }
+        val visible=getSharedPreferences("beast",MODE_PRIVATE).getBoolean("app_visible",false)
+        if(visible){startActivity(open);return}
+        val pi=PendingIntent.getActivity(this,commandId.hashCode(),open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n=NotificationCompat.Builder(this,CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setContentTitle("Camera session requested")
+            .setContentText("Open Beast Agent to review the administrator camera request.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).build()
+        getSystemService(NotificationManager::class.java).notify(NOTIFY_ID+1,n)
+    }
+
+    private fun approve(commandId:String){
+        val p=getSharedPreferences("beast",MODE_PRIVATE)
+        val facing=p.getString("pending_camera_facing","back") ?: "back"
+        p.edit().remove("pending_camera_command").remove("pending_camera_facing").apply()
+        if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            client?.sendCommandResult(commandId,false,error="camera_permission_denied")
+            return
+        }
+        startWebRtc(facing,commandId)
+    }
+
+    private fun deny(commandId:String){
+        getSharedPreferences("beast",MODE_PRIVATE).edit().remove("pending_camera_command").remove("pending_camera_facing").apply()
+        client?.sendCommandResult(commandId,false,error="user_denied")
+    }
+    private fun startCamera(facing:String,commandId:String?=null){
+        if(runningCamera)camera?.stop()
+        if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            commandId?.let{client?.sendCommandResult(it,false,error="camera_permission_denied")}
+            return
+        }
+        try{
+            startAgentForeground(true)
+        }catch(t:Throwable){
+            runningCamera=false
+            commandId?.let{client?.sendCommandResult(it,false,error="camera_foreground_failed: "+(t.message ?: t.javaClass.simpleName))}
+            sendCameraError(t)
+            return
+        }
+        camera?.stop()
+        pendingStartCommand=commandId
+        cameraWatchJob?.cancel()
+        camera=CameraStreamer(this,this,null,facing,
+            {jpeg,w,h->
+                if(!runningCamera){
+                    runningCamera=true
+                    updateNotification("Beast Camera active • "+if(facing.equals("front",true))"Front camera" else "Back camera")
+                    pendingStartCommand?.let{client?.sendCommandResult(it,true,"""{"captured":true,"camera":"started","first_frame":true}""".toByteArray())}
+                    pendingStartCommand=null
+                }
+                try{client?.sendCameraFrame(jpeg,w,h)}catch(_:Throwable){}
+            },
+            {
+                updateNotification("Beast Camera starting…")
+                cameraWatchJob=scope.launch{
+                    delay(5000)
+                    if(!runningCamera){
+                        val e=IllegalStateException("Camera opened but no frames were received within 5 seconds")
+                        val id=pendingStartCommand
+                        pendingStartCommand=null
+                        camera?.stop();camera=null
+                        try{startAgentForeground(false)}catch(_:Throwable){}
+                        updateNotification("Beast Agent active • Camera failed")
+                        id?.let{client?.sendCommandResult(it,false,error="camera_no_frames")}
+                        sendCameraError(e)
+                    }
+                }
+            },
+            {t->
+                cameraWatchJob?.cancel()
+                runningCamera=false
+                camera=null
+                val id=pendingStartCommand
+                pendingStartCommand=null
+                try{startAgentForeground(false)}catch(_:Throwable){}
+                updateNotification("Beast Agent active • Camera failed")
+                id?.let{client?.sendCommandResult(it,false,error="camera_start_failed: "+(t.message ?: t.javaClass.simpleName))}
+                sendCameraError(t)
+            }
+        )
+        camera?.start()
+    }
+
+    private fun startWebRtc(facing:String,commandId:String?=null){
+        if(webRtc!=null){
+            android.util.Log.i("BeastWebRTC","SESSION_ALREADY_PREPARED")
+            if(runningCamera){
+                commandId?.let{client?.sendCommandResult(it,true,"""{"captured":true,"camera":"webrtc","already_prepared":true}""".toByteArray())}
+            }
+            return
+        }
+        try{startAgentForeground(true)}catch(t:Throwable){
+            commandId?.let{client?.sendCommandResult(it,false,error="camera_foreground_failed:"+ (t.message ?: t.javaClass.simpleName))}
+            return
+        }
+        runningCamera=false
+        webRtc=com.beast.agent.camera.WebRtcCameraStreamer(
+            this,facing,
+            {signal->client?.sendEvent("webrtc.signal",signal.toByteArray())},
+            {state->
+                android.util.Log.i("BeastWebRTC","STATE "+state)
+                if(state=="first_frame"){
+                    runningCamera=true
+                    updateNotification("Beast Camera active • WebRTC live")
+                    commandId?.let{client?.sendCommandResult(it,true,"""{"captured":true,"camera":"webrtc","first_frame":true}""".toByteArray())}
+                    client?.sendEvent("camera.webrtc.ready","""{"facing":"$facing","width":1280,"height":720,"fps":30}""".toByteArray())
+                }
+                if(state.startsWith("camera_switched:")){
+                    val switched=state.substringAfter("camera_switched:")
+                    client?.sendEvent("camera.webrtc.camera_switched","""{"facing":"$switched","width":1280,"height":720,"fps":30}""".toByteArray())
+                }
+                if(state=="media_on"||state=="media_off"){
+                    val enabled=state=="media_on"
+                    client?.sendEvent("camera.webrtc.media_state","""{"enabled":$enabled}""".toByteArray())
+                }
+                if(state.startsWith("error:")||state=="camera_disconnected"){
+                    runningCamera=false
+                    sendCameraError(IllegalStateException(state))
+                }
+            },
+            {jpeg,w,h->try{client?.sendCameraFrame(jpeg,w,h)}catch(_:Throwable){}}
+        )
+        webRtc?.start()
+    }
+
+    private fun handleWebRtcSignal(payload:ByteArray){
+        try{
+            val raw=String(payload);val j=JSONObject(raw)
+            val signal=if(j.has("signal"))j.optJSONObject("signal")?.toString()?:raw else raw
+            if(j.optString("type")=="switch_camera"){
+                val facing=j.optString("facing","back")
+                val ok=webRtc?.switchCamera(facing)==true
+                if(!ok)sendCameraError(IllegalStateException("camera_switch_failed"))
+            }else{
+                webRtc?.handleSignal(signal)
+                client?.sendCommandResult("webrtc-signal",true)
+            }
+        }catch(t:Throwable){sendCameraError(t)}
+    }
+
+    private fun sendCameraError(t:Throwable){
+        val payload=JSONObject().put("message",t.message ?: t.javaClass.simpleName).toString()
+        client?.sendEvent("camera.error",payload.toByteArray())
+    }
+
+    private fun stopCamera(commandId:String?=null){
+        webRtc?.stop();webRtc=null
+        client?.sendEvent("camera.webrtc.stopped",ByteArray(0))
+        camera?.stop();camera=null;runningCamera=false
+        try{startAgentForeground(false)}catch(_:Throwable){}
+        updateNotification("Beast Agent active • Connected")
+        commandId?.let{client?.sendCommandResult(it,true)}
+    }
+    private fun snapshot(commandId:String){
+        if(!runningCamera){client?.sendCommandResult(commandId,false,error="camera_not_active");return}
+        val ok=webRtc?.snapshot()==true
+        client?.sendCommandResult(commandId,ok,"""{"captured":$ok,"source":"webrtc"}""".toByteArray(),if(ok)"" else "snapshot_frame_unavailable")
+    }
+
+    private fun status(commandId:String){
+        val granted=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
+        val payload="""{"module":"camera","active":$runningCamera,"permission":$granted,"permission_persistent":true}"""
+        client?.sendCommandResult(commandId,true,payload.toByteArray())
+    }
+
+    private fun sendCameraPermission(c:GrpcAgentClient){
+        val granted=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
+        c.sendEvent("camera.permission", """{"module":"camera","permission":$granted}""".toByteArray())
+    }
+
+    private fun updateNotification(text:String){
+        getSystemService(NotificationManager::class.java).notify(NOTIFY_ID,baseNotification(text))
+    }
+
+    private fun baseNotification(text:String)=NotificationCompat.Builder(this,CHANNEL)
+        .setSmallIcon(android.R.drawable.ic_menu_camera)
+        .setContentTitle("Beast Agent")
+        .setContentText(text)
+        .setOngoing(true)
+        .setPriority(NotificationCompat.PRIORITY_LOW).build()
+
+    private fun createChannel(){
+        if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL,"Beast Agent",NotificationManager.IMPORTANCE_LOW)
+        )
+    }
+
+    override fun onDestroy(){
+        webRtc?.stop();webRtc=null
+        camera?.stop();camera=null;commandJob?.cancel();client?.close();scope.cancel();super.onDestroy()
+    }
+
+    override fun onBind(intent:Intent):IBinder?=super.onBind(intent)
+}
