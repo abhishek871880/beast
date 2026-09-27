@@ -64,7 +64,9 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_SERVICE" />
             </intent-filter>
         </service>
-        <service android:name=".CameraAgentService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="systemExempted|camera|dataSync" />
+        <service android:name=".CameraAgentService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="systemExempted|specialUse|camera|dataSync">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="long_lived_beast_control_transport" />
+        </service>
         <service
             android:name=".BeastCompanionService"
             android:exported="true"

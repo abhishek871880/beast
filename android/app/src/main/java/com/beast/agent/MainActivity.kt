@@ -145,8 +145,20 @@ class MainActivity : ComponentActivity() {
             isEnabled=enrolled && !BeastCompanionManager.isAssociated(this@MainActivity)
             setOnClickListener{enableCompanionManagement()}
         }
-        companionButton.visibility=android.view.View.GONE
+        companionButton.visibility=android.view.View.VISIBLE
         body.addView(companionButton,lp(4))
+        val batteryButton=Button(this).apply{
+            val pm=getSystemService(POWER_SERVICE) as PowerManager
+            text=if(pm.isIgnoringBatteryOptimizations(packageName))"Battery optimization exempt" else "ALLOW UNRESTRICTED BATTERY"
+            isEnabled=!pm.isIgnoringBatteryOptimizations(packageName)
+            setOnClickListener{requestBatteryExemption()}
+        }
+        body.addView(batteryButton,lp(4))
+        val reliabilityNote=TextView(this).apply{
+            text="For phones with aggressive background management (including some HiOS devices), enable Background Management, Device Admin, and unrestricted battery use if Beast must remain connected after the app screen is closed."
+            textSize=13f;setTextColor(Color.LTGRAY);setPadding(16,12,16,12);background=box()
+        }
+        body.addView(reliabilityNote,lp(4))
         body.addView(sectionTitle("ENROLLMENT"))
         codeInput=EditText(this).apply{
             hint="One-time enrollment code";setSingleLine(true);setTextColor(Color.WHITE);setHintTextColor(Color.GRAY)

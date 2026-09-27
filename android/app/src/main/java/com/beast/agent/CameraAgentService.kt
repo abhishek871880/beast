@@ -57,7 +57,10 @@ class CameraAgentService: LifecycleService() {
             // only for an unmanaged app and is subject to Android 15+ time limits.
             var type=if((managed || admin) && Build.VERSION.SDK_INT>=34)
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
-            else android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            else if(Build.VERSION.SDK_INT>=34)
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            else
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             android.util.Log.i("BeastFGS","FGS eligibility owner=" + managed + " admin=" + admin + " includeCamera=" + includeCamera + " type=" + type)
             if(includeCamera) type=type or android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             ServiceCompat.startForeground(this,NOTIFY_ID,n,type)
