@@ -8,8 +8,10 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.core.app.ActivityCompat
@@ -58,11 +60,34 @@ class MainActivity : ComponentActivity() {
         }
         if(enrolled) {
             startAgentService()
+            promptBatteryReliabilityIfNeeded()
             if(!BeastManagement.isDeviceOwner(this) && !hasCameraPermission() && !getSharedPreferences("beast",MODE_PRIVATE).getBoolean("camera_permission_prompted",false)){
                 getSharedPreferences("beast",MODE_PRIVATE).edit().putBoolean("camera_permission_prompted",true).apply()
                 requestCameraPermission()
             }
         } else postStatus("Ready to enroll","Enter the one-time code provided by your administrator")
+    }
+
+    private fun promptBatteryReliabilityIfNeeded(){
+        if(Build.VERSION.SDK_INT<23)return
+        val pm=getSystemService(POWER_SERVICE) as PowerManager
+        if(pm.isIgnoringBatteryOptimizations(packageName))return
+        val prefs=getSharedPreferences("beast",MODE_PRIVATE)
+        if(prefs.getBoolean("battery_reliability_prompted",false))return
+        prefs.edit().putBoolean("battery_reliability_prompted",true).apply()
+        AlertDialog.Builder(this)
+            .setTitle("Keep Beast connected")
+            .setMessage("Android battery restrictions can stop background services on some phones. Allow Beast to run without Android battery optimization so the Beast control connection can remain available when this screen is closed?")
+            .setNegativeButton("Later",null)
+            .setPositiveButton("Allow"){_,_->
+                try{
+                    startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                        .setData(Uri.parse("package:$packageName")))
+                }catch(t:Throwable){
+                    try{startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))}
+                    catch(_:Throwable){}
+                }
+            }.show()
     }
 
     private fun migrateServerEndpoint(prefs:android.content.SharedPreferences){
