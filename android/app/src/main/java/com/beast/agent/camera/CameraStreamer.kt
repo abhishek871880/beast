@@ -74,8 +74,8 @@ class CameraStreamer(
 
     fun stop() {
         stopped = true
-        cameraLifecycle.stop()
         ContextCompat.getMainExecutor(context).execute {
+            cameraLifecycle.stop()
             try { provider?.unbindAll() } catch (_: Throwable) {}
             provider = null
         }
