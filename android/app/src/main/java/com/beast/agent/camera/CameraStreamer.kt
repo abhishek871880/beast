@@ -35,7 +35,7 @@ class CameraStreamer(
 
     fun start() {
         stopped = false
-        cameraLifecycle.start()
+        ContextCompat.getMainExecutor(context).execute { cameraLifecycle.start() }
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             if (stopped) return@addListener
