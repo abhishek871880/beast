@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "0.5.20-camera-service-process"
+        versionCode = 26
+        versionName = "0.5.21-camera-control-lifecycle"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {
