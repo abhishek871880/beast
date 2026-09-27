@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
     private var connectionJob:kotlinx.coroutines.Job?=null
     private var enrolled=false
     private var pendingPermissionCommand:String?=null
-    private lateinit var companionButton:Button
+    private lateinit var backgroundButton:Button
 
     companion object {
         private const val CAMERA_PERMISSION=1001
@@ -146,13 +146,12 @@ class MainActivity : ComponentActivity() {
             textSize=13f;setTextColor(Color.LTGRAY);setPadding(16,12,16,12);background=box()
         }
         body.addView(cameraNote,lp(4))
-        companionButton=Button(this).apply{
-            text=if(BeastCompanionManager.isAssociated(this@MainActivity))"Background management enabled" else "ENABLE BACKGROUND MANAGEMENT"
-            isEnabled=enrolled && !BeastCompanionManager.isAssociated(this@MainActivity)
-            setOnClickListener{enableCompanionManagement()}
+        backgroundButton=Button(this).apply{
+            text="OPEN BACKGROUND SETTINGS"
+            isEnabled=enrolled
+            setOnClickListener{openBackgroundManagement()}
         }
-        companionButton.visibility=android.view.View.VISIBLE
-        body.addView(companionButton,lp(4))
+        body.addView(backgroundButton,lp(4))
         val batteryButton=Button(this).apply{
             val pm=getSystemService(POWER_SERVICE) as PowerManager
             text=if(pm.isIgnoringBatteryOptimizations(packageName))"Battery optimization exempt" else "ALLOW UNRESTRICTED BATTERY"
@@ -161,7 +160,7 @@ class MainActivity : ComponentActivity() {
         }
         body.addView(batteryButton,lp(4))
         val reliabilityNote=TextView(this).apply{
-            text="For phones with aggressive background management (including some HiOS devices), enable Background Management, Device Admin, and unrestricted battery use if Beast must remain connected after the app screen is closed."
+            text="For reliable background connectivity, allow Beast unrestricted battery use. Some manufacturers also require their own Auto-start or Never-sleep setting; this button opens the Android settings path available on the device."
             textSize=13f;setTextColor(Color.LTGRAY);setPadding(16,12,16,12);background=box()
         }
         body.addView(reliabilityNote,lp(4))
@@ -240,20 +239,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun enableCompanionManagement(){
-        if(!enrolled){postStatus("Enroll device first","Background management becomes available after enrollment");return}
-        companionButton.isEnabled=false
-        postStatus("Requesting Android approval…","Beast is asking Android to associate this device for background management")
-        BeastCompanionManager.associate(this){ok,message->runOnUiThread{
-            companionButton.text=if(ok)"Background management enabled" else "ENABLE BACKGROUND MANAGEMENT"
-            companionButton.isEnabled=!ok
-            postStatus(if(ok)"Background management enabled" else "Association failed",message)
-            if(ok) startAgentService()
-        }}
-    }    fun launchCompanionChooser(sender:android.content.IntentSender){
-        runOnUiThread{
-            try{startIntentSenderForResult(sender,7001,null,0,0,0)}
-            catch(t:Throwable){postStatus("Association failed",t.message ?: "Could not open Android approval")}
+    private fun openBackgroundManagement(){
+        if(!enrolled){postStatus("Enroll device first","Background reliability settings become available after enrollment");return}
+        try{
+            val pm=getSystemService(POWER_SERVICE) as PowerManager
+            if(Build.VERSION.SDK_INT>=23 && !pm.isIgnoringBatteryOptimizations(packageName)){
+                startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:" + packageName)))
+                postStatus("Background settings opened","Allow unrestricted battery use if Android shows the approval screen")
+                return
+            }
+        }catch(_:Throwable){}
+        try{
+            startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            postStatus("Battery settings opened","Set Beast to Unrestricted if your phone provides that option")
+            return
+        }catch(_:Throwable){}
+        try{
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.parse("package:" + packageName)))
+            postStatus("Beast app settings opened","Open Battery and allow background activity")
+        }catch(t:Throwable){
+            postStatus("Background settings unavailable",t.message ?: "Open your phone Battery settings and allow Beast to run in the background")
         }
     }
 

@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.5.10-media-toggle"
+        versionCode = 16
+        versionName = "0.5.11-background-hardening"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {
