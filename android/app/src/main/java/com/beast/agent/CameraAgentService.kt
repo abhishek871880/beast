@@ -62,27 +62,18 @@ class CameraAgentService: LifecycleService() {
     private fun startAgentForeground(includeCamera:Boolean=false){
         val n=baseNotification(if(includeCamera)"Beast Camera active • Live streaming" else "Beast Agent active • Connected")
         if(Build.VERSION.SDK_INT>=29){
-            val managed=BeastManagement.isDeviceOwner(this)
-            val admin=BeastManagement.isDeviceAdmin(this)
-            // The control transport is the long-lived Beast FGS. On Android 14+
-            // use SPECIAL_USE for the always-on control/reconnect loop. DATA_SYNC is
-            // deliberately avoided here because Android 15+ limits it to 6 hours in
-            // a rolling 24-hour period. SYSTEM_EXEMPTED is used only when the app
-            // actually qualifies as Device Owner/Device Admin.
+            // One long-lived CONTROL foreground service. On Android 14+ the
+            // control/reconnect workload uses SPECIAL_USE; CAMERA is added only
+            // while the approved camera capability is prepared.
             var type=if(Build.VERSION.SDK_INT>=34){
-                if(managed || admin)
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
-                else
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             }else{
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             }
-            android.util.Log.i("BeastFGS","FGS eligibility owner=" + managed + " admin=" + admin + " includeCamera=" + includeCamera + " type=" + type)
-            if(includeCamera && Build.VERSION.SDK_INT>=30){
-                val cameraType=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-                val systemExempted=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
-                type = if(Build.VERSION.SDK_INT>=34 && managed && admin) type or cameraType or systemExempted else type or cameraType
+            if(includeCamera && Build.VERSION.SDK_INT>=29){
+                type = type or android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             }
+            android.util.Log.i("BeastFGS","FGS type control=" + type + " includeCamera=" + includeCamera)
             ServiceCompat.startForeground(this,NOTIFY_ID,n,type)
         } else startForeground(NOTIFY_ID,n)
     }
