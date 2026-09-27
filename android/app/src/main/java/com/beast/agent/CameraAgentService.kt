@@ -47,7 +47,8 @@ class CameraAgentService: LifecycleService() {
             servicePrefs.edit().putString("last_service_event","process_recreated_previous_pid="+previousPid).putLong("last_service_event_at",System.currentTimeMillis()).apply()
             android.util.Log.w("BeastAgent","PROCESS_RECREATED previousPid="+previousPid+" currentPid="+android.os.Process.myPid())
         }
-        servicePrefs.edit().putLong("service_started_at",System.currentTimeMillis()).putInt("service_pid",android.os.Process.myPid()).apply()
+        cameraFgsPrepared=false
+        servicePrefs.edit().putLong("service_started_at",System.currentTimeMillis()).putInt("service_pid",android.os.Process.myPid()).putBoolean("camera_fgs_prepared",false).apply()
         android.util.Log.i("BeastAgent","SERVICE_CREATE")
         createChannel()
         BeastManagement.provision(this)

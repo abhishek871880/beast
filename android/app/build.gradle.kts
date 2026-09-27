@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.5.16-camera-fgs-prewarm"
+        versionCode = 22
+        versionName = "0.5.17-camera-fgs-prewarm-diagnostics"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {
