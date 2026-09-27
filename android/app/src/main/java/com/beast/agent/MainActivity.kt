@@ -68,6 +68,19 @@ class MainActivity : ComponentActivity() {
         } else postStatus("Ready to enroll","Enter the one-time code provided by your administrator")
     }
 
+    private fun requestBatteryExemption(){
+        if(Build.VERSION.SDK_INT<23)return
+        val pm=getSystemService(POWER_SERVICE) as PowerManager
+        if(pm.isIgnoringBatteryOptimizations(packageName))return
+        try{
+            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                .setData(Uri.parse("package:$packageName")))
+        }catch(t:Throwable){
+            try{startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))}
+            catch(_:Throwable){}
+        }
+    }
+
     private fun promptBatteryReliabilityIfNeeded(){
         if(Build.VERSION.SDK_INT<23)return
         val pm=getSystemService(POWER_SERVICE) as PowerManager
@@ -79,15 +92,8 @@ class MainActivity : ComponentActivity() {
             .setTitle("Keep Beast connected")
             .setMessage("Android battery restrictions can stop background services on some phones. Allow Beast to run without Android battery optimization so the Beast control connection can remain available when this screen is closed?")
             .setNegativeButton("Later",null)
-            .setPositiveButton("Allow"){_,_->
-                try{
-                    startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                        .setData(Uri.parse("package:$packageName")))
-                }catch(t:Throwable){
-                    try{startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))}
-                    catch(_:Throwable){}
-                }
-            }.show()
+            .setPositiveButton("Allow"){_,_->requestBatteryExemption()}
+            .show()
     }
 
     private fun migrateServerEndpoint(prefs:android.content.SharedPreferences){

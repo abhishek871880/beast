@@ -77,7 +77,7 @@ class CameraAgentService: LifecycleService() {
                 if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera("back",null) else android.util.Log.e("BeastCamera","TEST_CAMERA permission denied")
             }
         }
-        return START_REDELIVER_INTENT
+        return START_STICKY
     }
 
     override fun onTaskRemoved(rootIntent:Intent?) {
