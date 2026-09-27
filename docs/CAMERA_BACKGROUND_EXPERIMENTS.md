@@ -105,3 +105,40 @@ If gRPC ends with Android-side `stream_close`, investigate Beast lifecycle code 
 - Physically verified camera baseline: `backup/camera-working-0.5.10-20260927` -> `49d378cb0bc6f147bc4ccb7c920567bd64ded7b8`.
 - Known-good pre-0.5.18 camera-FGS source: `7e26dfc033838c676dfdf6bc1ff0f480db83138a`.
 - 0.5.18 experiment is intentionally limited to the one FGS runtime-type change.
+
+## 2026-09-28 — NOTIFICATION FALLBACK / ACCESSIBILITY TEST TRACK
+
+### Scope
+- This is a separate fallback experiment. The verified WebRTC camera architecture is not being redesigned.
+- Goal: test Android's user-mediated notification path when Beast is backgrounded.
+- Accessibility is NOT used to silently click, approve, or activate the camera.
+- The notification itself is the user-visible handoff; the user must interact with it.
+
+### Existing implementation discovered
+- CameraAgentService.requestCamera() already creates a high-priority camera-request notification when Beast is not visible.
+- The notification currently opens Beast MainActivity via a PendingIntent.
+- The notification path stores the pending command ID/facing in Beast preferences.
+- MainActivity already has the explicit camera permission / remote-consent review flow.
+- Therefore the notification mechanism can be tested independently before making any further camera changes.
+
+### Test procedure
+1. Install/use the current Beast APK.
+2. Grant normal Beast camera permission and the existing explicit remote-camera consent as appropriate.
+3. If desired, enable Beast's Accessibility service on the phone; it is not required for notification delivery and must not be used for silent approval.
+4. Open Beast once so its control FGS is established.
+5. Put Beast in the background; do not leave its Activity visible.
+6. From the Admin Panel request Camera.
+7. Verify the Android notification "Camera session requested" appears.
+8. Tap the notification.
+9. Verify Beast comes to the foreground and the pending camera request is presented/handled.
+10. Record whether the existing camera FGS/WebRTC path starts or which Android error occurs.
+
+### Interpretation
+- Notification appears: background command delivery + Android notification posting are working.
+- Notification appears but tapping it does not foreground Beast: investigate PendingIntent/activity delivery.
+- Beast foregrounds but camera cannot start: notification mechanism is working; remaining failure is the camera/FGS restriction and should not be attributed to Accessibility.
+- No notification: inspect POST_NOTIFICATIONS permission and service/process state.
+
+### Boundary
+- Accessibility is not a documented Android camera while-in-use exemption and is not being used as a covert activation mechanism.
+- This experiment deliberately preserves explicit user interaction and the existing consent model.
