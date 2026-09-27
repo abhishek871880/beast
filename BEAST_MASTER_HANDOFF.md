@@ -1110,3 +1110,22 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Diagnostic objective remains to distinguish exactly among: (A) TECNO/HiOS kills or recreates CameraAgentService, (B) gRPC transport fails with a non-OK Status/error, or (C) Beast explicitly closes the stream. Do not continue tuning keepalive blindly until this distinction is observed.
 - Do not change camera/WebRTC code for this issue. Camera 0.5.10 media-toggle baseline is physically verified and should remain untouched unless new evidence directly implicates it.
 - Current HEAD at checkpoint: 1535c45 (live backup 2026-09-27 18:31:16), working tree was clean when checkpoint inspection was performed.
+
+
+## 2026-09-27 - DIAGNOSTIC STATE CORRECTION / SOURCE-OF-TRUTH OVERRIDE
+
+This entry supersedes the older wording in the preceding `gRPC reliability investigation checkpoint / diagnostic work paused` section that said the richer Android diagnostic/device.info implementation was not successfully applied.
+
+- Direct inspection of the CURRENT committed workspace shows that the richer diagnostic implementation IS present and operational in `android/app/src/main/java/com/beast/agent/GrpcAgentClient.kt`.
+- `GrpcAgentClient.recordTransport()` persists `last_grpc_disconnect`, `last_grpc_disconnect_at`, and `last_grpc_diag`. The JSON diagnostic contains event, detail, timestamp, stream attempt ID, stream start time, Android PID, gRPC Status code, exception class, message, and cause.
+- `connectCommandStream()` records `stream_start`; `onError()` records `stream_error`; `onCompleted()` records `stream_completed`; `close(reason)` records `stream_close`.
+- `CameraAgentService.kt` persists `service_started_at` and `service_pid`, detects process recreation through PID comparison, and records `last_service_event` / `last_service_event_at` when recreation is detected.
+- `sendDeviceInfo()` includes service PID/start time, last gRPC disconnect state/time, full `lastGrpcDiag`, and last service-event fields in the `device.info` payload.
+- The server's `device.info` handler persists this metadata into the device record.
+- The final 0.5.13 diagnostic APK was successfully built (versionCode 18, versionName `0.5.13-transport-diagnostics`) and emulator verification confirmed process recreation diagnostics followed by stream_start, STREAM_CONNECTED and STREAM_READY.
+- Physical TECNO evidence from the subsequent 0.5.13 run is preserved in the current server/runtime state. Device `ff5b80952d99f9e0` reported metadata including model TECNO LK7k, Android 16, mobile data, service PID 16153, service start time, and the persisted `lastGrpcDiag` stream_start record.
+- Server logs show the physical TECNO CommandStream received heartbeats/device.info/camera events and then ended with `STREAM_DISCONNECT reason=end`, `error=null`, duration about 22.9 seconds for the latest captured run. This proves the server did not observe a gRPC transport exception for that termination.
+- The final Android-side disconnect diagnostic for that exact run was NOT returned to the server before the stream disappeared. Therefore the diagnostic system is present, but that particular run does not identify whether Android completed/errored/closed the stream immediately before disconnect. Do not claim a root cause from `reason=end` alone.
+- The correct current investigation state is: server-side cause is not an observed transport exception; Android-side final disconnect classification remains the missing evidence.
+- The next diagnostic improvement should make the final local event recoverable/observable after a disconnect, not blindly tune keepalive or change camera/WebRTC code.
+- Historical notes remain intentionally preserved for chronology. Future collaborators MUST use this correction and the current source/runtime evidence as the authoritative state when interpreting the older paused/failed diagnostic note.
