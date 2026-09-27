@@ -74,8 +74,20 @@ class CameraAgentService: LifecycleService() {
                 if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera("back",null) else android.util.Log.e("BeastCamera","TEST_CAMERA permission denied")
             }
         }
-        return START_STICKY
+        return START_REDELIVER_INTENT
     }
+
+    override fun onTaskRemoved(rootIntent:Intent?) {
+        android.util.Log.w("BeastAgent","TASK_REMOVED_RESTARTING")
+        try {
+            val restart=Intent(applicationContext,CameraAgentService::class.java).setAction(ACTION_START_SERVICE)
+            ContextCompat.startForegroundService(applicationContext,restart)
+        } catch(t:Throwable) {
+            android.util.Log.e("BeastAgent","TASK_REMOVED_RESTART_FAILED",t)
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     private fun connect(){
         commandJob?.cancel()
         // The service is the real long-lived transport owner. Do not rely on
