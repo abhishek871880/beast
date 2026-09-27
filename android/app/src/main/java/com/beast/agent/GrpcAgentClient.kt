@@ -48,7 +48,7 @@ class GrpcAgentClient(context: Context, private val host: String, private val po
         val prefs=appContext.getSharedPreferences("beast",Context.MODE_PRIVATE)
         val now=System.currentTimeMillis()
         val status=t?.let{Status.fromThrowable(it)}?.code?.name ?: ""
-        val cause=t?.cause?.let{it.javaClass.name+"":"+(it.message ?: "")} ?: ""
+        val cause=t?.cause?.let{it.javaClass.name+":"+(it.message ?: "")} ?: ""
         val diag=JSONObject().put("event",event).put("detail",detail).put("at",now).put("attempt",streamAttemptId ?: "").put("streamStartedAt",streamStartedAt).put("pid",android.os.Process.myPid()).put("status",status).put("exception",t?.javaClass?.name ?: "").put("message",t?.message ?: "").put("cause",cause).toString()
         prefs.edit().putString("last_grpc_disconnect",event+if(detail.isNotBlank())":"+detail else "").putLong("last_grpc_disconnect_at",now).putString("last_grpc_diag",diag).apply()
         android.util.Log.i("BeastGrpc","TRANSPORT_DIAG "+diag)
@@ -73,18 +73,14 @@ class GrpcAgentClient(context: Context, private val host: String, private val po
             override fun onError(t:Throwable){
                 val reason=t.message ?: t.javaClass.simpleName
                 android.util.Log.e("BeastGrpc","STREAM_ERROR "+reason,t)
-                appContext.getSharedPreferences("beast",Context.MODE_PRIVATE).edit()
-                    .putString("last_grpc_disconnect","error:"+reason)
-                    .putLong("last_grpc_disconnect_at",System.currentTimeMillis()).apply()
+                recordTransport("stream_error",reason,t)
                 commandObserver=null
                 latch.countDown()
                 onDisconnected()
             }
             override fun onCompleted(){
                 android.util.Log.w("BeastGrpc","STREAM_COMPLETED")
-                appContext.getSharedPreferences("beast",Context.MODE_PRIVATE).edit()
-                    .putString("last_grpc_disconnect","completed")
-                    .putLong("last_grpc_disconnect_at",System.currentTimeMillis()).apply()
+                recordTransport("stream_completed")
                 commandObserver=null
                 latch.countDown()
                 onDisconnected()
