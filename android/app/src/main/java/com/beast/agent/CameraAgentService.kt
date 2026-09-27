@@ -209,7 +209,7 @@ class CameraAgentService: LifecycleService() {
         // Activity is backgrounded. Device Owner keeps the existing managed behavior;
         // active Device Admin uses the same tested FGS lifecycle path. Without consent,
         // keep the normal notification/user-review path.
-        if(cameraGranted && (deviceOwner || (deviceAdmin && consent))){
+        if(cameraGranted && consent){
             getSharedPreferences("beast",MODE_PRIVATE).edit().putString("pending_camera_facing",facing).apply()
             android.util.Log.i("BeastCamera","BACKGROUND_APPROVED owner="+deviceOwner+" admin="+deviceAdmin+" consent="+consent)
             approve(commandId)
@@ -257,16 +257,24 @@ class CameraAgentService: LifecycleService() {
         // the old fire-and-forget race where CONFIRM_CAMERA could reach startWebRtc()
         // before ACTION_PREPARE_CAMERA_FGS had completed.
         val remoteConsent=p.getBoolean("camera_remote_consent",false)
-        val managedCameraStart=BeastManagement.isDeviceOwner(this) ||
-            (BeastManagement.isDeviceAdmin(this) && remoteConsent)
-        if(!cameraFgsPrepared && (activityVisible || managedCameraStart)){
-            android.util.Log.i("BeastFGS","REPREPARE_CAMERA_FGS_BEFORE_CAMERA visible="+activityVisible+" managed="+managedCameraStart)
+        // This service is already a running foreground service. Do not require the
+        // Activity to be visible: promote the existing service to CAMERA FGS here.
+        // Android permits additional FGS types to be added with another startForeground()
+        // call, provided the type is declared and its runtime prerequisites are met.
+        if(!cameraFgsPrepared){
+            if(!remoteConsent){
+                android.util.Log.w("BeastFGS","CAMERA_COMMAND_REJECTED_NO_REMOTE_CONSENT")
+                client?.sendCommandResult(commandId,false,error="camera_remote_consent_required")
+                sendCameraError(IllegalStateException("camera_remote_consent_required"))
+                return
+            }
+            android.util.Log.i("BeastFGS","PROMOTE_EXISTING_CONTROL_FGS_TO_CAMERA visible="+activityVisible)
             prepareCameraForeground()
         }
         if(!cameraFgsPrepared){
-            android.util.Log.w("BeastFGS","CAMERA_COMMAND_REJECTED_FGS_NOT_READY visible="+activityVisible+" managed="+managedCameraStart)
-            client?.sendCommandResult(commandId,false,error="camera_fgs_not_ready_open_beast_agent")
-            sendCameraError(IllegalStateException("camera_fgs_not_ready_open_beast_agent"))
+            android.util.Log.w("BeastFGS","CAMERA_COMMAND_REJECTED_CAMERA_FGS_PROMOTION_FAILED")
+            client?.sendCommandResult(commandId,false,error="camera_fgs_promotion_failed")
+            sendCameraError(IllegalStateException("camera_fgs_promotion_failed"))
             return
         }
         startWebRtc(facing,commandId)
