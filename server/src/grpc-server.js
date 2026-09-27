@@ -1,4 +1,4 @@
-import grpc from '@grpc/grpc-js';
+﻿import grpc from '@grpc/grpc-js';
 import protoLoader from '@grpc/proto-loader';
 import crypto from 'node:crypto';
 import http from 'node:http';
@@ -16,7 +16,7 @@ const def=protoLoader.loadSync(PROTO,{keepCase:false,longs:String,enums:String,d
 const pkg=grpc.loadPackageDefinition(def).beast.v1;
 
 const tenantData=JSON.parse(fs.readFileSync(TENANT_DATA,'utf8'));
-const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map(),cameraViewerSessions=new Map(),cameraLifecycle=new Map();
+const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),streamMeta=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map(),cameraViewerSessions=new Map(),cameraLifecycle=new Map();`r`nconst STREAM_LIVENESS_GRACE_MS=15000;`r`nfunction streamOnline(id){const s=streams.get(id);if(s)return true;const meta=streamMeta.get(id);return !!meta&&meta.disconnectedAt>0&&(Date.now()-meta.disconnectedAt)<STREAM_LIVENESS_GRACE_MS}`r`nfunction streamStatus(id){const meta=streamMeta.get(id);return {online:streamOnline(id),connected:!!streams.get(id),lastConnectedAt:meta?.connectedAt||0,lastDisconnectedAt:meta?.disconnectedAt||0,lastDisconnectReason:meta?.disconnectReason||null}}`r`n
 for(const d of devices.values())d.cameraWebRtcActive=false;
 const clients=new Map(tenantData.clients.map(c=>[c.clientId,c]));
 const users=new Map(tenantData.users.map(u=>[u.userId,u]));
@@ -180,18 +180,18 @@ function commandStream(call){
     }
   });
 
-  const streamId=()=>{
-    for(const [id,s] of streams){if(s===call)return id;}
-    return null;
-  };
   const cleanup=(reason,error)=>{
-    const id=streamId();
-    console.log('STREAM_DISCONNECT',JSON.stringify({deviceId:id,reason,error:error?{message:error.message,code:error.code,details:error.details}:null,at:Date.now()}));
-    for(const [sid,s] of streams){
-      if(s===call)streams.delete(sid);
-    }
+    const id=boundDeviceId;
+    const at=Date.now();
+    const durationMs=at-connectedAt;
+    const meta={connectedAt,disconnectedAt:at,disconnectReason:reason,peer:typeof call.getPeer==='function'?call.getPeer():null};
+    if(id)streamMeta.set(id,meta);
+    const d=id&&devices.get(id);
+    if(d){d.lastStreamDisconnectedAt=at;d.lastStreamDisconnectReason=reason;}
+    if(id&&streams.get(id)===call)streams.delete(id);
+    console.log('STREAM_DISCONNECT',JSON.stringify({deviceId:id,reason,durationMs,error:error?{message:error.message,code:error.code,details:error.details}:null,at,peer:meta.peer}));
   };
-  console.log('STREAM_OPEN',JSON.stringify({at:Date.now()}));
+  console.log('STREAM_OPEN',JSON.stringify({at:connectedAt,peer:typeof call.getPeer==='function'?call.getPeer():null}));
   call.on("end",()=>{cleanup('end');call.end();});
   call.on("error",e=>cleanup('error',e));
   call.on("close",()=>console.log('STREAM_CLOSE',JSON.stringify({deviceId:streamId(),at:Date.now()})));
@@ -308,14 +308,14 @@ function adminServer(){return http.createServer(async(req,res)=>{
     }catch{return json(res,400,{ok:false,error:'invalid_request'});}
   }
   if(req.method==='GET'&&url.pathname==='/api/devices'){
-    return json(res,200,{devices:[...devices.values()].filter(d=>d.clientId===sess.clientId).map(d=>({...d,online:streams.has(d.deviceId)}))});
+    return json(res,200,{devices:[...devices.values()].filter(d=>d.clientId===sess.clientId).map(d=>({...d,...streamStatus(d.deviceId)}))});
   }
   if(req.method==='GET'&&url.pathname==='/api/all-devices'){
     if(sess.role!=='platform_admin')return json(res,403,{ok:false,error:'forbidden'});
-    return json(res,200,{devices:[...devices.values()].map(d=>({...d,online:streams.has(d.deviceId),clientName:clients.get(d.clientId)?.name||'Unknown'}))});
+    return json(res,200,{devices:[...devices.values()].map(d=>({...d,...streamStatus(d.deviceId),clientName:clients.get(d.clientId)?.name||'Unknown'}))});
   }
   const clientDevices=url.pathname.match(/^\/api\/clients\/([^/]+)\/devices$/);
-  if(req.method==='GET'&&clientDevices){const cid=decodeURIComponent(clientDevices[1]);if(cid!==sess.clientId&&sess.role!=='platform_admin')return json(res,403,{ok:false,error:'forbidden'});return json(res,200,{devices:[...devices.values()].filter(d=>d.clientId===cid).map(d=>({...d,online:streams.has(d.deviceId)}))});}
+  if(req.method==='GET'&&clientDevices){const cid=decodeURIComponent(clientDevices[1]);if(cid!==sess.clientId&&sess.role!=='platform_admin')return json(res,403,{ok:false,error:'forbidden'});return json(res,200,{devices:[...devices.values()].filter(d=>d.clientId===cid).map(d=>({...d,...streamStatus(d.deviceId)}))});}
   const usersMatch=url.pathname.match(/^\/api\/clients\/([^/]+)\/users$/);
   if(usersMatch){
     const cid=decodeURIComponent(usersMatch[1]);if(cid!==sess.clientId&&sess.role!=='platform_admin')return json(res,403,{ok:false,error:'forbidden'});
@@ -343,7 +343,7 @@ function adminServer(){return http.createServer(async(req,res)=>{
   if(req.method==='GET'&&deviceDetails){
     const id=decodeURIComponent(deviceDetails[1]),d=devices.get(id);
     if(!d||!allowedDevice(sess,id))return json(res,404,{ok:false,error:'device_not_found'});
-    return json(res,200,{...d,online:streams.has(id),camera:cameraModule.info(id)});
+    return json(res,200,{...d,...streamStatus(id),camera:cameraModule.info(id)});
   }
   const cameraMatch=url.pathname.match(/^\/api\/camera\/([^/]+)\/live$/);
   if(req.method==='GET'&&cameraMatch){
@@ -398,7 +398,16 @@ function adminServer(){return http.createServer(async(req,res)=>{
 });}
 
 cameraModule=new CameraModule({sendCommand,cameraFrames,devices,streams});
-const grpcServer=new grpc.Server();
+const grpcServer=new grpc.Server({
+  'grpc.keepalive_time_ms':20000,
+  'grpc.keepalive_timeout_ms':10000,
+  'grpc.keepalive_permit_without_calls':1,
+  'grpc.http2.max_pings_without_data':0,
+  'grpc.http2.min_time_between_pings_ms':10000,
+  'grpc.http2.max_ping_strikes':0,
+  'grpc.max_receive_message_length':8*1024*1024,
+  'grpc.max_send_message_length':8*1024*1024
+});
 grpcServer.addService(pkg.DeviceService.service,{enroll,heartbeat,commandStream});
 const grpcAddr=process.env.GRPC_ADDR||'0.0.0.0:50051';
 grpcServer.bindAsync(grpcAddr,grpc.ServerCredentials.createInsecure(),(err)=>{if(err)throw err;console.log('BEAST_GRPC_READY '+grpcAddr);});
@@ -407,4 +416,5 @@ const adminHttp=adminServer();
 attachCameraWebSocket(adminHttp);
 adminHttp.listen(httpPort,httpHost,()=>console.log('BEAST_ADMIN_READY http://'+httpHost+':'+httpPort));
 export {grpcServer,devices,streams,cameraFrames,sendCommand};
+
 
