@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private var enrolled=false
     private var pendingPermissionCommand:String?=null
     private lateinit var backgroundButton:Button
+    private lateinit var backgroundStatus:TextView
 
     companion object {
         private const val CAMERA_PERMISSION=1001
@@ -146,14 +147,24 @@ class MainActivity : ComponentActivity() {
             textSize=13f;setTextColor(Color.LTGRAY);setPadding(16,12,16,12);background=box()
         }
         body.addView(cameraNote,lp(4))
+        backgroundStatus=TextView(this).apply{
+            textSize=13f;setTextColor(Color.WHITE);setPadding(16,14,16,14);background=box()
+        }
+        body.addView(backgroundStatus,lp(8))
         backgroundButton=Button(this).apply{
-            text="OPEN BACKGROUND SETTINGS"
+            text="OPEN OEM BACKGROUND CONTROLS"
             isEnabled=enrolled
             setOnClickListener{openBackgroundManagement()}
         }
         body.addView(backgroundButton,lp(4))
+        val refreshBackground=Button(this).apply{
+            text="REFRESH RELIABILITY STATUS"
+            isEnabled=enrolled
+            setOnClickListener{refreshBackgroundStatus()}
+        }
+        body.addView(refreshBackground,lp(4))
         val reliabilityNote=TextView(this).apply{
-            text="For reliable background connectivity, allow Beast unrestricted battery use. Some manufacturers also require their own Auto-start or Never-sleep setting; this button opens the Android settings path available on the device."
+            text="Beast uses the Android foreground-service transport plus an OEM adapter. On TECNO/Transsion this opens detected Auto-start/Phone Master controls; no hidden or privileged OEM toggle is attempted. Complete the controls shown by your phone once, then close Beast UI and verify the panel stays Online."
             textSize=13f;setTextColor(Color.LTGRAY);setPadding(16,12,16,12);background=box()
         }
         body.addView(reliabilityNote,lp(4))
@@ -232,29 +243,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun refreshBackgroundStatus(){
+        if(!::backgroundStatus.isInitialized)return
+        val s=BackgroundReliabilityManager.state(this)
+        backgroundStatus.text="BACKGROUND RELIABILITY\n"+
+            "OEM adapter ........ ${s.adapter}\n"+
+            "Android Doze ........ ${if(s.dozeExempt)"EXEMPT / NOT OPTIMIZED" else "NEEDS USER SETUP"}\n"+
+            "Foreground service .. ${if(s.fgsReady)"READY" else "SPECIAL-USE FALLBACK"}\n"+
+            "Device Admin ........ ${if(s.deviceAdmin)"ENABLED" else "NOT ENABLED"}\n"+
+            "Device Owner ........ ${if(s.deviceOwner)"ENABLED" else "NOT ENABLED"}"
+    }
+
     private fun openBackgroundManagement(){
         if(!enrolled){postStatus("Enroll device first","Background reliability settings become available after enrollment");return}
-        try{
-            val pm=getSystemService(POWER_SERVICE) as PowerManager
-            if(Build.VERSION.SDK_INT>=23 && !pm.isIgnoringBatteryOptimizations(packageName)){
-                startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                    .setData(Uri.parse("package:" + packageName)))
-                postStatus("Background settings opened","Allow unrestricted battery use if Android shows the approval screen")
-                return
-            }
-        }catch(_:Throwable){}
-        try{
-            startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            postStatus("Battery settings opened","Set Beast to Unrestricted if your phone provides that option")
+        val actions=BackgroundReliabilityManager.actions(this)
+        if(actions.isEmpty()){
+            postStatus("No OEM control found","Open Android Settings and allow Beast to run unrestricted in the background")
             return
-        }catch(_:Throwable){}
-        try{
-            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                .setData(Uri.parse("package:" + packageName)))
-            postStatus("Beast app settings opened","Open Battery and allow background activity")
-        }catch(t:Throwable){
-            postStatus("Background settings unavailable",t.message ?: "Open your phone Battery settings and allow Beast to run in the background")
         }
+        val labels=actions.map{it.title+"\n"+it.detail}.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("${BackgroundReliabilityManager.state(this).adapter} background controls")
+            .setItems(labels){_,which->
+                val action=actions[which]
+                try{
+                    startActivity(action.intent)
+                    postStatus("Opened ${action.title}",action.detail)
+                }catch(t:Throwable){
+                    postStatus("Could not open ${action.title}",t.message ?: "Try the next available control")
+                }
+            }
+            .setNegativeButton("Cancel",null)
+            .show()
     }
 
     private fun startAgentService(){
