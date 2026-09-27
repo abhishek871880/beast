@@ -350,3 +350,11 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - Current organization: canonical source stays in admin/, android/app/src/, server/src/; operational material is under android/ops/ and server/ops/; current reference docs are under docs/.
 - Before any future camera change: inspect current source/docs, create a backup, preserve the session-reuse/media-toggle lifecycle, validate syntax/runtime, then request physical testing when phone behavior is involved.
 - Do not recreate Beast or redesign the camera architecture from scratch.
+
+## Latest background-camera experiment checkpoint (2026-09-27)
+- Pre-test backup: admin/archive/pre-background-camera-research-20260927-062515/.
+- Experimental Android test build adds normal Device Admin eligibility for systemExempted FGS selection and exposes Companion Device association in the UI.
+- Clean assembleDebug succeeded. APK: android/app/build/outputs/apk/debug/app-debug.apk. SHA-256: EC13C39D877AF35991347026E93BDD5E531A9AF5EBBAB4363775BFC0896FF930.
+- No physical phone result yet: adb currently reports no connected devices.
+- Test Device Admin, Companion, visible-start camera FGS/background persistence, gRPC media toggle, and FCM wake/reconnect on the real Android 16/Tecno device before changing production architecture.
+- Do not use Accessibility to invisibly auto-click notification controls as a camera security-boundary bypass; manual notification interaction is the legitimate fallback.

@@ -941,3 +941,15 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - A Git backup branch was created before cleanup: backup/pre-organization-20260927.
 - Nothing was intentionally deleted; historical material remains recoverable.
 - Some live root tunnel/control logs remain at the root because active processes currently hold those files open; they are ignored/generated and will be relocated only when safe.
+
+## 2026-09-27 - Background camera research/test build
+- Created pre-test backup at admin/archive/pre-background-camera-research-20260927-062515/ before experimental changes.
+- Verified current Android documentation: high-priority FCM can exempt background FGS start, but camera FGS still has separate while-in-use restrictions; FCM alone does not grant cold-background camera access.
+- Verified Device Admin is eligible for systemExempted FGS use on Android 14+, but Device Admin is not itself a documented camera while-in-use exemption.
+- Experimental test change: CameraAgentService now treats active Device Admin like Device Owner when selecting systemExempted FGS type. This is TEST ONLY and not yet physically verified.
+- Experimental test UI now exposes Device Admin enablement and Companion Device association instead of hiding the Companion option. This is TEST ONLY.
+- Clean Gradle assembleDebug completed successfully after the changes.
+- Test APK: android/app/build/outputs/apk/debug/app-debug.apk; SHA-256 EC13C39D877AF35991347026E93BDD5E531A9AF5EBBAB4363775BFC0896FF930.
+- Physical Android testing is currently blocked because adb reports no connected device. No claim of phone-side success has been made.
+- Next physical tests: Device Admin + systemExempted, Companion association/background survival, visible-start camera FGS then lock/background, remote gRPC media toggle, and FCM wake/reconnect.
+- Accessibility will not be used to invisibly auto-tap notification controls to bypass Android's camera/user-interaction boundary. A normal user notification interaction remains a legitimate fallback to test.
