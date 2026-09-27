@@ -152,13 +152,6 @@ class MainActivity : ComponentActivity() {
             setOnClickListener{openBackgroundManagement()}
         }
         body.addView(backgroundButton,lp(4))
-        val batteryButton=Button(this).apply{
-            val pm=getSystemService(POWER_SERVICE) as PowerManager
-            text=if(pm.isIgnoringBatteryOptimizations(packageName))"Battery optimization exempt" else "ALLOW UNRESTRICTED BATTERY"
-            isEnabled=!pm.isIgnoringBatteryOptimizations(packageName)
-            setOnClickListener{requestBatteryExemption()}
-        }
-        body.addView(batteryButton,lp(4))
         val reliabilityNote=TextView(this).apply{
             text="For reliable background connectivity, allow Beast unrestricted battery use. Some manufacturers also require their own Auto-start or Never-sleep setting; this button opens the Android settings path available on the device."
             textSize=13f;setTextColor(Color.LTGRAY);setPadding(16,12,16,12);background=box()
