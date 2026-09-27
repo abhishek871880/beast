@@ -1,1 +1,0 @@
-const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');s=s.replace('                    }catch(t:Throwable){\n                        onError(t)','                    }catch(t:Throwable){\n                        Log.e("BeastCamera","FRAME_ERROR",t)\n                        onError(t)');fs.writeFileSync(p,s);console.log('ANALYZER_ERROR_LOG_ADDED');

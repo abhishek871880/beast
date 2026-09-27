@@ -1,1 +1,0 @@
-const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');s=s.split('\\\\n').join(String.fromCharCode(10));fs.writeFileSync(p,s);console.log('CAMERA_NEWLINES_FIXED');

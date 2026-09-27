@@ -1,1 +1,0 @@
-const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');if(!s.startsWith('package com.beast.agent.camera'))s='package com.beast.agent.camera'+String.fromCharCode(10)+String.fromCharCode(10)+s;fs.writeFileSync(p,s);console.log('CAMERA_PACKAGE_FIXED');

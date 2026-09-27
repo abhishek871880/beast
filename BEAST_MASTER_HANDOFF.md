@@ -1001,3 +1001,13 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Emulator validation showed the existing Device Admin remains active and the agent connects with SYSTEM_EXEMPTED; however, after a reboot of the emulator the app remained in Android's stopped state until explicitly launched, so no service was running. This confirms the first-launch/stopped-state requirement must be distinguished from persistent post-initialization behavior.
 - Current physical TECNO screenshot showed Offline while the newly installed APK had not been opened. Android documents that a stopped package cannot self-start until explicit user action removes it from the stopped state. Therefore one manual launch of a freshly installed/updated client is required for initialization; this is not a camera test.
 - After that one initialization, MainActivity should not be required for normal gRPC transport. If the physical TECNO goes Offline again while the client UI remains closed, continue correlating Android transport diagnostics with server STREAM_DISCONNECT events before changing architecture.
+
+
+## 2026-09-27 transport persistence follow-up
+- Physical TECNO still reported Offline; server evidence showed the gRPC stream repeatedly connecting, then ending cleanly, so the panel was reflecting the actual missing live stream.
+- Android transport hardening added `CameraAgentService.onTaskRemoved()` restart and `START_REDELIVER_INTENT`; `CameraAgentService` remains in the normal app process after a separate-process experiment exposed gRPC class-loading failure and was reverted.
+- Battery-optimization exemption prompt from the previous build remains in source.
+- Build was isolated into a clean temporary Android tree because the canonical Gradle build directory became file-locked after an interrupted clean; isolated build completed successfully.
+- Emulator validation of the isolated build: service created, `SYSTEM_EXEMPTED` FGS eligibility detected with Device Admin, gRPC connected, and 10-second heartbeat/device-info traffic continued after the UI was sent Home.
+- Canonical APK was refreshed from the isolated successful build. SHA-256: `1D290F6EF525B28F3024F2AA2DE0514EBCFC23A3C9E069C2A000BE98E563D680`.
+- Physical TECNO validation is still pending; do not claim the phone-side Offline issue is solved until the new APK is installed and the phone remains Online after closing the UI.

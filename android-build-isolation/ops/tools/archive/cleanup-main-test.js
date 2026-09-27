@@ -1,1 +1,0 @@
-const fs=require('fs');const p=process.argv[2];let s=fs.readFileSync(p,'utf8');s=s.replace('        if(intent.getBooleanExtra("beast_test_camera",false)) { ContextCompat.startForegroundService(this,Intent(this,CameraAgentService::class.java).setAction("com.beast.agent.TEST_CAMERA")) }\n','');fs.writeFileSync(p,s);console.log('MAIN_TEST_REMOVED');
