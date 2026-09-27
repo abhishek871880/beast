@@ -24,6 +24,7 @@ class CameraAgentService: LifecycleService() {
     private var runningCamera=false
     private var cameraWatchJob:Job?=null
     private var pendingStartCommand:String?=null
+    @Volatile private var cameraFgsPrepared=false
 
     companion object {
         const val ACTION_START_SERVICE="com.beast.agent.START_SERVICE"
@@ -31,6 +32,7 @@ class CameraAgentService: LifecycleService() {
         const val ACTION_DENY_CAMERA="com.beast.agent.DENY_CAMERA"
         const val ACTION_REFRESH_STATUS="com.beast.agent.REFRESH_STATUS"
         const val ACTION_TEST_CAMERA="com.beast.agent.TEST_CAMERA"
+        const val ACTION_PREPARE_CAMERA_FGS="com.beast.agent.PREPARE_CAMERA_FGS"
         const val EXTRA_COMMAND_ID="command_id"
         const val CHANNEL="beast_agent"
         const val NOTIFY_ID=4101
@@ -45,7 +47,8 @@ class CameraAgentService: LifecycleService() {
             servicePrefs.edit().putString("last_service_event","process_recreated_previous_pid="+previousPid).putLong("last_service_event_at",System.currentTimeMillis()).apply()
             android.util.Log.w("BeastAgent","PROCESS_RECREATED previousPid="+previousPid+" currentPid="+android.os.Process.myPid())
         }
-        servicePrefs.edit().putLong("service_started_at",System.currentTimeMillis()).putInt("service_pid",android.os.Process.myPid()).apply()
+        cameraFgsPrepared=false
+        servicePrefs.edit().putLong("service_started_at",System.currentTimeMillis()).putInt("service_pid",android.os.Process.myPid()).putBoolean("camera_fgs_prepared",false).apply()
         android.util.Log.i("BeastAgent","SERVICE_CREATE")
         createChannel()
         BeastManagement.provision(this)
@@ -69,7 +72,7 @@ class CameraAgentService: LifecycleService() {
             else
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             android.util.Log.i("BeastFGS","FGS eligibility owner=" + managed + " admin=" + admin + " includeCamera=" + includeCamera + " type=" + type)
-            if(includeCamera) type=type or android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+            if(includeCamera && Build.VERSION.SDK_INT>=30) type=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             ServiceCompat.startForeground(this,NOTIFY_ID,n,type)
         } else startForeground(NOTIFY_ID,n)
     }
@@ -79,12 +82,36 @@ class CameraAgentService: LifecycleService() {
             ACTION_CONFIRM_CAMERA->intent.getStringExtra(EXTRA_COMMAND_ID)?.let{approve(it)}
             ACTION_DENY_CAMERA->intent.getStringExtra(EXTRA_COMMAND_ID)?.let{deny(it)}
             ACTION_REFRESH_STATUS->client?.let{sendCameraPermission(it)}
+            ACTION_PREPARE_CAMERA_FGS->prepareCameraForeground()
             ACTION_TEST_CAMERA->{
                 android.util.Log.i("BeastCamera","TEST_CAMERA received")
                 if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) startCamera("back",null) else android.util.Log.e("BeastCamera","TEST_CAMERA permission denied")
             }
         }
         return START_STICKY
+    }
+
+    private fun prepareCameraForeground(){
+        if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            android.util.Log.w("BeastFGS","CAMERA_FGS_PREPARE_SKIPPED permission_missing")
+            return
+        }
+        try{
+            startAgentForeground(true)
+            cameraFgsPrepared=true
+            getSharedPreferences("beast",MODE_PRIVATE).edit()
+                .putBoolean("camera_fgs_prepared",true)
+                .putLong("camera_fgs_prepared_at",System.currentTimeMillis()).apply()
+            updateNotification("Beast Camera ready • camera inactive")
+            android.util.Log.i("BeastFGS","CAMERA_FGS_PREPARED")
+        }catch(t:Throwable){
+            cameraFgsPrepared=false
+            getSharedPreferences("beast",MODE_PRIVATE).edit()
+                .putBoolean("camera_fgs_prepared",false)
+                .putString("last_camera_fgs_error",t.javaClass.name+":"+ (t.message ?: ""))
+                .putLong("last_camera_fgs_error_at",System.currentTimeMillis()).apply()
+            android.util.Log.e("BeastFGS","CAMERA_FGS_PREPARE_FAILED",t)
+        }
     }
 
     override fun onTaskRemoved(rootIntent:Intent?) {
@@ -157,8 +184,18 @@ class CameraAgentService: LifecycleService() {
     private fun sendDeviceInfo(c:GrpcAgentClient){try{c.sendDeviceInfo()}catch(_:Exception){}}
     private fun requestCamera(commandId:String,payload:ByteArray){
         val facing=try{JSONObject(String(payload)).optString("facing","back")}catch(_:Throwable){"back"}
-        if(BeastManagement.isDeviceOwner(this) && ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+        val cameraGranted=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
+        val deviceOwner=BeastManagement.isDeviceOwner(this)
+        val deviceAdmin=BeastManagement.isDeviceAdmin(this)
+        val consent=getSharedPreferences("beast",MODE_PRIVATE).getBoolean("camera_remote_consent",false)
+        // A previously granted explicit remote-camera consent allows an already-running
+        // managed agent service to accept an administrator-approved request while the
+        // Activity is backgrounded. Device Owner keeps the existing managed behavior;
+        // active Device Admin uses the same tested FGS lifecycle path. Without consent,
+        // keep the normal notification/user-review path.
+        if(cameraGranted && (deviceOwner || (deviceAdmin && consent))){
             getSharedPreferences("beast",MODE_PRIVATE).edit().putString("pending_camera_facing",facing).apply()
+            android.util.Log.i("BeastCamera","BACKGROUND_APPROVED owner="+deviceOwner+" admin="+deviceAdmin+" consent="+consent)
             approve(commandId)
             return
         }
@@ -272,8 +309,10 @@ class CameraAgentService: LifecycleService() {
             }
             return
         }
-        try{startAgentForeground(true)}catch(t:Throwable){
-            commandId?.let{client?.sendCommandResult(it,false,error="camera_foreground_failed:"+ (t.message ?: t.javaClass.simpleName))}
+        if(!cameraFgsPrepared){
+            android.util.Log.w("BeastFGS","CAMERA_START_REQUIRES_PREPARED_FGS")
+            commandId?.let{client?.sendCommandResult(it,false,error="camera_background_fgs_not_prepared")}
+            sendCameraError(IllegalStateException("camera_background_fgs_not_prepared"))
             return
         }
         runningCamera=false
@@ -330,8 +369,12 @@ class CameraAgentService: LifecycleService() {
         webRtc?.stop();webRtc=null
         client?.sendEvent("camera.webrtc.stopped",ByteArray(0))
         camera?.stop();camera=null;runningCamera=false
-        try{startAgentForeground(false)}catch(_:Throwable){}
-        updateNotification("Beast Agent active • Connected")
+        if(cameraFgsPrepared){
+            updateNotification("Beast Camera ready • camera inactive")
+        }else{
+            try{startAgentForeground(false)}catch(_:Throwable){}
+            updateNotification("Beast Agent active • Connected")
+        }
         commandId?.let{client?.sendCommandResult(it,true)}
     }
     private fun snapshot(commandId:String){
@@ -347,6 +390,9 @@ class CameraAgentService: LifecycleService() {
     }
 
     private fun sendCameraPermission(c:GrpcAgentClient){
+        if(cameraFgsPrepared){
+            android.util.Log.i("BeastFGS","CAMERA_FGS_READY_FOR_BACKGROUND_CAMERA")
+        }
         val granted=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
         c.sendEvent("camera.permission", """{"module":"camera","permission":$granted}""".toByteArray())
     }

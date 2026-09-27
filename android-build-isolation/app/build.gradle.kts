@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.protobuf")
@@ -11,8 +11,8 @@ android {
         applicationId = "com.beast.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.5.13-transport-diagnostics"
+        versionCode = 23
+        versionName = "0.5.18-camera-fgs-camera-only"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     compileOptions {

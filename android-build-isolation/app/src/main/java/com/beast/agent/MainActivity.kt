@@ -203,7 +203,21 @@ class MainActivity : ComponentActivity() {
         }
         updatePermissionUi()
         refreshBackgroundStatus()
-    }    private fun enrollAndConnect(){
+        prepareCameraFgsIfPossible()
+    }
+    private fun prepareCameraFgsIfPossible(){
+        if(!enrolled || !hasCameraPermission())return
+        try{
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_PREPARE_CAMERA_FGS)
+            )
+            postStatus("Agent service running","Camera background capability prepared while Beast is visible")
+        }catch(t:Throwable){
+            android.util.Log.e("BeastFGS","PREPARE_CAMERA_FGS_REQUEST_FAILED",t)
+        }
+    }
+    private fun enrollAndConnect(){
         val code=codeInput.text.toString().trim()
         if(code.length<6){postStatus("Enrollment code required","Enter the code from your administrator");return}
         client?.close()
@@ -315,7 +329,10 @@ class MainActivity : ComponentActivity() {
         if(hasCameraPermission()){updatePermissionUi();return}
         ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.CAMERA),CAMERA_PERMISSION)
     }
-    private fun confirmCameraCommand(id:String){startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_CONFIRM_CAMERA).putExtra(CameraAgentService.EXTRA_COMMAND_ID,id))}
+    private fun confirmCameraCommand(id:String){
+        prepareCameraFgsIfPossible()
+        startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_CONFIRM_CAMERA).putExtra(CameraAgentService.EXTRA_COMMAND_ID,id))
+    }
     private fun denyCameraCommand(id:String){startService(Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_DENY_CAMERA).putExtra(CameraAgentService.EXTRA_COMMAND_ID,id))}
     private fun hasCameraPermission()=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
 
@@ -325,7 +342,8 @@ class MainActivity : ComponentActivity() {
         val granted=results.firstOrNull()==PackageManager.PERMISSION_GRANTED
         updatePermissionUi()
         if(granted){
-            postStatus("Agent service running","Camera permission granted • waiting for approved camera requests")
+            postStatus("Agent service running","Camera permission granted • preparing background camera capability")
+            prepareCameraFgsIfPossible()
             pendingPermissionCommand?.let{confirmCameraCommand(it);pendingPermissionCommand=null}
         }else{
             postStatus("Agent service running","Camera permission not granted • camera module unavailable")
