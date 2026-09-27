@@ -827,3 +827,14 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - Pre-change archive: admin/archive/pre-60s-stop-fix-20260927-051142/ (plus Git history used to restore the accidental intermediate edit before applying the final minimal patch).
 - Validation: admin JavaScript node --check PASS; canonical runtime ports 8789 and 50053 listening; Git working tree clean after live backup.
 - Physical validation still required: start Camera, do not touch any camera controls for 60 seconds, confirm video ends AND phone camera indicator disappears; then reopen Camera and repeat once. Also retest immediate refresh/Back -> Camera race.
+
+### 2026-09-27 - Reusable active camera session across refresh/navigation
+- User clarified the desired lifecycle: refreshing or leaving/re-entering Camera during the existing 60-second lease must NOT physically stop or recreate the Android camera session. The existing session should be reused and the browser-side inactivity deadline should start a fresh 60 seconds when Camera is reopened.
+- Root cause of immediate-refresh failure was verified: after refresh the Android/WebRTC session could remain active, but the new browser called camera/prepare; the server unconditionally changed lifecycle active -> preparing. Android prepare is idempotent and did not recreate the session/emit a new ready event, while the server suppresses cached camera_ready during preparing. The new browser therefore waited indefinitely.
+- Server fix: POST /api/device/:id/camera/prepare now returns {ok:true,reused:true,state:"active"} without changing lifecycle when the device already has an active cameraWebRtc session. A new authorized camera WebSocket can therefore receive the existing cached camera_ready and attach a fresh viewer.
+- Navigation fix: renderDeviceDetail now closes the browser viewer as before, but only sends the physical CAMERA_REQUEST_STOP when navigating away to a different device. Re-entering the same device preserves the Android session.
+- The existing 60-second browser inactivity timer remains responsible for the real stop. Reopening Camera calls touchCameraActivity(), creating a new 60-second inactivity window without forcing an Android stop/start cycle.
+- No Android source or APK changes were made. The verified 0.5.10-media-toggle Android architecture remains intact.
+- Pre-change backup: admin/archive/pre-session-reuse-fix-20260927-053004/.
+- Server and extracted admin JavaScript syntax checks passed. Canonical server restarted successfully on HTTP 8789 / gRPC 50053; HTTP returned 200 and server error log was empty.
+- Physical validation required: while Camera is active, refresh and immediately reopen Camera; then Back and immediately reopen Camera; verify the existing phone camera indicator remains on, viewer reconnects promptly, and the inactivity timer gives the reopened viewer a fresh 60 seconds. Also verify the normal untouched 60-second expiry still stops the Android camera.
