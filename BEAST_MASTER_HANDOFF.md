@@ -1057,3 +1057,15 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - APK was installed successfully on development emulator 127.0.0.1:5555; package verification reports versionCode 17 / versionName 0.5.12-oem-background-reliability.
 - Physical TECNO validation is still the decisive test. The next step is to install this APK on the TECNO, open Beast once, enroll/initialize if required, enable Device Admin, use the OEM Background Controls flow, then close the UI and correlate panel status with Android/server stream diagnostics.
 - A copy was placed on the development PC desktop as Beast-0.5.12-OEM-Background-Reliability.apk.
+
+
+## 2026-09-27 - Server gRPC transport reliability hardening
+- Physical TECNO settings were verified before this change: Beast Agent is Allowed in App Launch, Android background usage is already unrestricted, and Android battery optimization is unavailable/exempt. Those controls are no longer treated as the active blocker.
+- Server evidence showed the physical device repeatedly opening the bidi CommandStream, sending device.info/camera.permission/heartbeat traffic, then ending cleanly with reason=end and no server-side transport error.
+- Hardened server/src/grpc-server.js with explicit @grpc/grpc-js HTTP/2 keepalive policy: 20s keepalive, 10s timeout, permitted without calls, unlimited ping allowance, 10s minimum ping interval, and 8 MiB message limits.
+- Added per-device streamMeta tracking with connection/disconnection timestamps, reason, peer and a 15-second liveness grace window. Admin device APIs now expose connected/online and last stream transition diagnostics instead of relying only on streams.has().
+- Fixed stream replacement cleanup race: when a new CommandStream replaces an old one, the old stream's late end/error/close callback cannot delete the new active stream.
+- Added STREAM_REPLACED diagnostics and enriched STREAM_OPEN/STREAM_DISCONNECT records with peer and stream duration.
+- Server startup was restarted successfully on canonical ADMIN_PORT=8789 and GRPC_ADDR=0.0.0.0:50053; no startup errors were present.
+- Local gRPC smoke test succeeded against the real DeviceService: STREAM_OPEN -> heartbeat received -> clean STREAM_DISCONNECT reason=end after ~1.2s -> STREAM_CLOSE. This validates the new cleanup path and confirms no exception is produced by the keepalive configuration.
+- This is a server-side robustness improvement; it cannot by itself prevent an Android/TECNO process from intentionally closing its own gRPC stream. The next physical test must observe whether the TECNO now maintains/re-establishes the stream and correlate any remaining drop with Android-side STREAM_ERROR/STREAM_COMPLETED diagnostics.
