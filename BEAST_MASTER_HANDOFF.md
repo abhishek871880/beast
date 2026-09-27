@@ -1184,3 +1184,60 @@ This entry supersedes the older wording in the preceding `gRPC reliability inves
 - Recovery branch for the physically verified camera baseline: backup/camera-working-0.5.10-20260927 -> 49d378cb0bc6f147bc4ccb7c920567bd64ded7b8.
 - Known-good pre-0.5.18 camera-FGS source: 7e26dfc033838c676dfdf6bc1ff0f480db83138a.
 - If 0.5.18 fails on TECNO, read persisted device.info/transport diagnostics and PID transitions before another camera architecture change. The next likely investigation is OEM process management versus a camera/WebRTC background-access failure; Device Owner remains the documented cold-start route.
+
+
+## 2026-09-27 — CURRENT HANDOFF CHECKPOINT: camera timeout exposes transport/FGS lifecycle bug
+
+This is the newest source-of-truth checkpoint. It supersedes older sections that describe 0.5.10/0.5.17/0.5.20 as current.
+
+### Physical test just completed
+- TECNO LK7k physical device successfully opened the WebRTC camera.
+- User pressed Home while camera was active.
+- After roughly 60 seconds with no camera interaction, the Android camera/privacy indicator disappeared automatically. This confirms the real 60-second camera shutdown path is functioning physically.
+- Immediately after that automatic camera shutdown, the Beast device went Offline.
+- Therefore the 60-second camera stop itself is not the only problem: camera shutdown is currently coupled to/triggering loss of the long-lived Beast control transport on the physical TECNO.
+
+### Evidence / diagnosis
+- Android CameraAgentService.stopCamera() previously stopped WebRTC/camera and then only updated the notification while leaving the camera-FGS readiness state active.
+- The physical Offline transition occurs immediately after the timeout shutdown sequence.
+- GrpcAgentClient is intended to own the persistent gRPC CommandStream; camera/WebRTC shutdown must never intentionally terminate that stream.
+- Server-side session reuse also had a separate stale-state bug: a prior WebRTC session could leave cameraWebRtcActive=true while the gRPC stream was gone, causing /camera/prepare to return reused:true without sending CAMERA_REQUEST_PREPARE. This made the browser signal against a nonexistent Android camera session.
+
+### Android changes now in canonical source
+File: android/app/src/main/java/com/beast/agent/CameraAgentService.kt
+- stopCamera() was hardened so camera/WebRTC resources are explicitly released first, then the service is returned to the non-camera control FGS via startAgentForeground(false).
+- Camera preparation state is reset/persisted as false after camera shutdown so the next camera request can explicitly re-promote the camera FGS.
+- The persistent Beast agent notification is restored to Beast Agent active • Connected.
+- Camera stop sends camera.webrtc.stopped only after the local camera/WebRTC resources have been released.
+- approve() now allows the camera-FGS reprepare path when the app is visible or when the already-granted managed/remote-consent conditions allow an approved background request; it does not attempt an unsupported cold camera-FGS start without preparation.
+
+### Server changes now in canonical source
+File: server/src/grpc-server.js
+- gRPC stream cleanup now invalidates WebRTC readiness immediately when the agent CommandStream disconnects: cameraWebRtcActive=false, cached WebRTC state deleted, lifecycle moved to stopped unless already stopping, viewer sessions cleared.
+- /api/device/:id/camera/prepare reuse is now hardened to require streams.has(id) in addition to active WebRTC state. A stale in-memory WebRTC record can therefore never be reused without a live Android command stream.
+
+### Current Android build
+- versionCode: 26
+- versionName: 0.5.21-camera-control-lifecycle
+- Build method: isolated copy at C:\Users\MPEZ\.beast-workspace\beast-build-camera-fix
+- gradle :app:assembleDebug --no-daemon -> BUILD SUCCESSFUL in 46s
+- Canonical APK copied to android/app/build/outputs/apk/debug/app-debug.apk
+- SHA-256: d5395e7c340a28c1d9d913e8c6291df00740b1c1e6d8a7edc14c3b5506d86dd0
+- This build has NOT yet been physically tested on the TECNO after these latest changes.
+
+### Runtime
+- Canonical server remains HTTP 127.0.0.1:8789 and gRPC 0.0.0.0:50053.
+- Canonical startup script: server/ops/start/BeastStart.ps1.
+- The server was restarted through the canonical startup script after the server patch; server output confirms BEAST_ADMIN_READY http://127.0.0.1:8789 and BEAST_GRPC_READY 0.0.0.0:50053.
+- Startup reported Access Denied while trying to stop an old cloudflared.exe; do not interpret that as a Beast server failure. Verify tunnel/process state before remote panel testing.
+
+### Important unresolved issues
+1. Physical TECNO transport persistence after the 60-second camera timeout is NOT fixed/proven yet. This is the immediate next test target.
+2. The new 0.5.21 Android lifecycle fix must be installed on the TECNO and tested through: camera works -> Home -> wait 60s -> camera indicator disappears -> device MUST remain Online -> reopen Camera -> camera must work again.
+3. Also retest: active camera -> refresh -> immediate Camera re-entry; active camera -> Back -> immediate Camera re-entry. Preserve session reuse during the lease.
+4. Verify Camera ON/OFF still controls media transmission rather than destroying/recreating the WebRTC session.
+5. Do not redesign WebRTC until the transport/FGS lifecycle issue is isolated.
+6. Do not claim the device Offline cause is fully solved until Android-side stream diagnostics and server stream events remain consistent after the timeout.
+
+### Exact next-chat starting instruction
+Start by reading this checkpoint and inspecting the current canonical CameraAgentService.kt, GrpcAgentClient.kt, grpc-server.js, camera-module.js, and runtime process/log state. Then install/test 0.5.21 on the physical TECNO. The primary question is: does camera timeout now release only camera resources while the persistent Beast gRPC/control service remains Online?

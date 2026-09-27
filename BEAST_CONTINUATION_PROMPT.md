@@ -1012,3 +1012,25 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - Canonical APK SHA-256: BA11F75ED367B51FEEA6B16E433425EB10A802835326D3FFA7BA2B020FCA43CE.
 - Read docs/CAMERA_BACKGROUND_EXPERIMENTS.md before changing background-camera architecture. It records the Device Admin research reconciliation, 0.5.14 failure, 0.5.17 physical failure, 0.5.18 experiment, exact recovery points, and physical failure decision tree.
 - Recovery: backup/camera-working-0.5.10-20260927 -> 49d378cb0bc6f147bc4ccb7c920567bd64ded7b8.
+
+
+## LATEST CHECKPOINT — 2026-09-27
+
+Physical TECNO test: WebRTC camera worked, Home was pressed, the existing 60-second inactivity shutdown correctly turned off the Android camera/privacy indicator, but the device then went Offline. This proves the real camera timeout works while exposing a separate transport/FGS lifecycle failure.
+
+Current fixes in canonical source:
+- CameraAgentService.stopCamera() now explicitly releases WebRTC/camera resources and returns the service to the non-camera control FGS instead of leaving camera-FGS state hanging.
+- Camera preparation state is reset after camera shutdown so the next approved camera request can reprepare the camera FGS.
+- Server gRPC stream cleanup now invalidates WebRTC readiness when the Android CommandStream disconnects.
+- Server /camera/prepare reuse now requires an actually connected gRPC stream, preventing stale cameraWebRtc state from causing a false reused:true response.
+
+Current Android source/build:
+- versionCode 26
+- versionName 0.5.21-camera-control-lifecycle
+- isolated build: C:\Users\MPEZ\.beast-workspace\beast-build-camera-fix
+- assembleDebug: BUILD SUCCESSFUL in 46s
+- canonical APK: android/app/build/outputs/apk/debug/app-debug.apk
+- SHA-256: d5395e7c340a28c1d9d913e8c6291df00740b1c1e6d8a7edc14c3b5506d86dd0
+- 0.5.21 has NOT yet been physically tested on the TECNO.
+
+Next chat MUST NOT redesign WebRTC. First install/test 0.5.21 on the TECNO and verify: camera works -> Home -> wait 60s -> privacy indicator disappears -> device remains Online -> reopen Camera -> camera works again. Then retest refresh/re-entry and Back/re-entry session reuse. The primary unresolved issue is persistent gRPC/control transport survival after the real camera timeout.
