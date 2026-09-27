@@ -236,6 +236,17 @@ class CameraAgentService: LifecycleService() {
             client?.sendCommandResult(commandId,false,error="camera_permission_denied")
             return
         }
+        // A process recreation clears the prepared-camera state. If Beast is visibly
+        // open, prepare the CAMERA FGS synchronously before touching WebRTC. This closes
+        // the old fire-and-forget race where CONFIRM_CAMERA could reach startWebRtc()
+        // before ACTION_PREPARE_CAMERA_FGS had completed.
+        if(!cameraFgsPrepared){
+            val visible=getSharedPreferences("beast",MODE_PRIVATE).getBoolean("app_visible",false)
+            if(visible){
+                android.util.Log.i("BeastFGS","APP_VISIBLE_REPREPARE_BEFORE_CAMERA")
+                prepareCameraForeground()
+            }
+        }
         startWebRtc(facing,commandId)
     }
 
