@@ -9,7 +9,7 @@ class BeastBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
             intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED) return
-        if (!BeastManagement.isDeviceOwner(context)) return
+        if (!BeastManagement.isDeviceOwner(context) && !BeastManagement.isDeviceAdmin(context)) return
         BeastManagement.provision(context)
         val service = Intent(context, CameraAgentService::class.java)
             .setAction(CameraAgentService.ACTION_START_SERVICE)
