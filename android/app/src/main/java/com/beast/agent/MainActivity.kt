@@ -23,7 +23,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var enrollButton:Button
     private lateinit var scanButton:Button
     private lateinit var permissionButton:Button
-    private lateinit var adminButton:Button
     private var client:GrpcAgentClient?=null
     private var connectionJob:kotlinx.coroutines.Job?=null
     private var enrolled=false
@@ -100,12 +99,6 @@ class MainActivity : ComponentActivity() {
             isEnabled=!hasCameraPermission();setOnClickListener{requestCameraPermission()}
         }
         body.addView(permissionButton,lp(8))
-        adminButton=Button(this).apply{
-            text=if(BeastManagement.isDeviceAdmin(this@MainActivity))"Device Admin enabled" else "ENABLE DEVICE ADMIN (TEST)"
-            isEnabled=!BeastManagement.isDeviceAdmin(this@MainActivity)
-            setOnClickListener{enableDeviceAdmin()}
-        }
-        body.addView(adminButton,lp(4))
         val cameraNote=TextView(this).apply{
             text=if(BeastManagement.isDeviceOwner(this@MainActivity)) "Managed device: camera access is provisioned once. Administrator camera commands can start the camera without reopening this app." else "Camera access is requested once, then administrator requests use the Android-approved camera service flow."
             textSize=13f;setTextColor(Color.LTGRAY);setPadding(16,12,16,12);background=box()
@@ -116,7 +109,7 @@ class MainActivity : ComponentActivity() {
             isEnabled=enrolled && !BeastCompanionManager.isAssociated(this@MainActivity)
             setOnClickListener{enableCompanionManagement()}
         }
-        companionButton.visibility=android.view.View.VISIBLE
+        companionButton.visibility=android.view.View.GONE
         body.addView(companionButton,lp(4))
         body.addView(sectionTitle("ENROLLMENT"))
         codeInput=EditText(this).apply{
@@ -168,14 +161,6 @@ class MainActivity : ComponentActivity() {
         e.contains("invalid_or_expired",true)->"Code is invalid, expired, or already used"
         e.isBlank()->"Could not reach Beast Core"
         else->e
-    }
-
-    private fun enableDeviceAdmin(){
-        val intent=Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply{
-            putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,BeastDeviceAdminReceiver.component(this@MainActivity))
-            putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,"Beast Device Admin is being enabled for background-service testing.")
-        }
-        startActivity(intent)
     }
 
     private fun enableCompanionManagement(){
