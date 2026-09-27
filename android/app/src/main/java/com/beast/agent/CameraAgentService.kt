@@ -57,7 +57,7 @@ class CameraAgentService: LifecycleService() {
     }
 
     private fun startAgentForeground(includeCamera:Boolean=false){
-        val n=baseNotification(if(includeCamera)"Beast Camera active â€¢ Live streaming" else "Beast Agent active â€¢ Connected")
+        val n=baseNotification(if(includeCamera)"Beast Camera active • Live streaming" else "Beast Agent active • Connected")
         if(Build.VERSION.SDK_INT>=29){
             val managed=BeastManagement.isDeviceOwner(this)
             val admin=BeastManagement.isDeviceAdmin(this)
@@ -102,7 +102,7 @@ class CameraAgentService: LifecycleService() {
             getSharedPreferences("beast",MODE_PRIVATE).edit()
                 .putBoolean("camera_fgs_prepared",true)
                 .putLong("camera_fgs_prepared_at",System.currentTimeMillis()).apply()
-            updateNotification("Beast Camera ready â€¢ camera inactive")
+            updateNotification("Beast Camera ready • camera inactive")
             android.util.Log.i("BeastFGS","CAMERA_FGS_PREPARED")
         }catch(t:Throwable){
             cameraFgsPrepared=false
@@ -264,14 +264,14 @@ class CameraAgentService: LifecycleService() {
             {jpeg,w,h->
                 if(!runningCamera){
                     runningCamera=true
-                    updateNotification("Beast Camera active â€¢ "+if(facing.equals("front",true))"Front camera" else "Back camera")
+                    updateNotification("Beast Camera active • "+if(facing.equals("front",true))"Front camera" else "Back camera")
                     pendingStartCommand?.let{client?.sendCommandResult(it,true,"""{"captured":true,"camera":"started","first_frame":true}""".toByteArray())}
                     pendingStartCommand=null
                 }
                 try{client?.sendCameraFrame(jpeg,w,h)}catch(_:Throwable){}
             },
             {
-                updateNotification("Beast Camera startingâ€¦")
+                updateNotification("Beast Camera starting…")
                 cameraWatchJob=scope.launch{
                     delay(5000)
                     if(!runningCamera){
@@ -280,7 +280,7 @@ class CameraAgentService: LifecycleService() {
                         pendingStartCommand=null
                         camera?.stop();camera=null
                         try{startAgentForeground(false)}catch(_:Throwable){}
-                        updateNotification("Beast Agent active â€¢ Camera failed")
+                        updateNotification("Beast Agent active • Camera failed")
                         id?.let{client?.sendCommandResult(it,false,error="camera_no_frames")}
                         sendCameraError(e)
                     }
@@ -293,7 +293,7 @@ class CameraAgentService: LifecycleService() {
                 val id=pendingStartCommand
                 pendingStartCommand=null
                 try{startAgentForeground(false)}catch(_:Throwable){}
-                updateNotification("Beast Agent active â€¢ Camera failed")
+                updateNotification("Beast Agent active • Camera failed")
                 id?.let{client?.sendCommandResult(it,false,error="camera_start_failed: "+(t.message ?: t.javaClass.simpleName))}
                 sendCameraError(t)
             }
@@ -323,7 +323,7 @@ class CameraAgentService: LifecycleService() {
                 android.util.Log.i("BeastWebRTC","STATE "+state)
                 if(state=="first_frame"){
                     runningCamera=true
-                    updateNotification("Beast Camera active â€¢ WebRTC live")
+                    updateNotification("Beast Camera active • WebRTC live")
                     commandId?.let{client?.sendCommandResult(it,true,"""{"captured":true,"camera":"webrtc","first_frame":true}""".toByteArray())}
                     client?.sendEvent("camera.webrtc.ready","""{"facing":"$facing","width":1280,"height":720,"fps":30}""".toByteArray())
                 }
@@ -370,10 +370,10 @@ class CameraAgentService: LifecycleService() {
         client?.sendEvent("camera.webrtc.stopped",ByteArray(0))
         camera?.stop();camera=null;runningCamera=false
         if(cameraFgsPrepared){
-            updateNotification("Beast Camera ready â€¢ camera inactive")
+            updateNotification("Beast Camera ready • camera inactive")
         }else{
             try{startAgentForeground(false)}catch(_:Throwable){}
-            updateNotification("Beast Agent active â€¢ Connected")
+            updateNotification("Beast Agent active • Connected")
         }
         commandId?.let{client?.sendCommandResult(it,true)}
     }
