@@ -1082,3 +1082,31 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Isolated Android build completed successfully: 42 actionable tasks, 4 executed, 38 up-to-date.
 - Final emulator runtime verification deliberately force-stopped/restarted the app and confirmed PROCESS_RECREATED with previousPid=23543/currentPid=23721, followed by stream_start, STREAM_CONNECTED and STREAM_READY. Therefore the new diagnostic path is operational.
 - Canonical APK output was refreshed from the successful isolated build. Physical TECNO validation of 0.5.13 is still required; do not claim the underlying Offline problem is solved until that test identifies the actual disconnect class.
+
+
+## 2026-09-27 - gRPC reliability investigation checkpoint / diagnostic work paused
+- User tested the server gRPC hardening build/runtime. TECNO stayed Online noticeably longer than before, but still went Offline. Latest observed physical pattern remained repeated CommandStream termination with server-side reason=end and no server transport error.
+- Server reliability hardening is complete and remains active in server/src/grpc-server.js:
+  - @grpc/grpc-js keepalive policy: 20s keepalive, 10s timeout, permit without calls, conservative HTTP/2 ping policy, 8 MiB message limits.
+  - streamMeta per-device diagnostics.
+  - 15s liveness grace.
+  - STREAM_REPLACED protection so an old stream cannot delete a newer replacement stream.
+  - boundDeviceId cleanup instead of scanning the streams map after disconnect.
+  - device APIs expose connected/online and last stream transition diagnostics.
+- Server was restarted successfully on canonical 127.0.0.1:8789 and 0.0.0.0:50053. A local DeviceService smoke test previously succeeded: open -> heartbeat -> clean end -> close with no server exception.
+- Android diagnostic work was STARTED but intentionally PAUSED at the user's request. A backup was created at .beast-backups/grpc-client-diagnostics-20260927-180659 containing the pre-diagnostic GrpcAgentClient.kt and CameraAgentService.kt.
+- Current GrpcAgentClient.kt contains these diagnostic changes and they are present in the current committed workspace:
+  - imports io.grpc.Status and java.util.UUID.
+  - Android keepalive changed from 30s/10s to 20s/10s to coordinate with server.
+  - streamAttemptId and streamStartedAt fields.
+  - recordTransport() persists last_grpc_disconnect, last_grpc_disconnect_at and last_grpc_diag including event, attempt, PID, gRPC Status code, exception, message and cause.
+  - stream_start is recorded when a command stream is created.
+  - stream_error and stream_completed now call recordTransport().
+  - close(reason) records stream_close before completing/shutting down the channel.
+- Current CameraAgentService.kt contains only the safe service-start diagnostic portion from this attempt: service_started_at and service_pid are persisted and SERVICE_CREATE includes the PID. The intended disconnected callback and richer device.info diagnostic payload were NOT successfully applied and must not be assumed present.
+- Several patch-script attempts failed because of Windows newline/escaping/anchor mismatches. They were temporary scripts and were removed. No failed script should be treated as source of truth.
+- IMPORTANT: before continuing, run a clean Android compile/syntax/build validation. Do not install or claim a new APK until the current GrpcAgentClient.kt and CameraAgentService.kt compile successfully.
+- The physical TECNO is not ADB-accessible from the development PC, so physical phone logcat cannot currently be read directly. The next diagnostic build should persist enough information in SharedPreferences and/or send it in device.info for server correlation.
+- Diagnostic objective remains to distinguish exactly among: (A) TECNO/HiOS kills or recreates CameraAgentService, (B) gRPC transport fails with a non-OK Status/error, or (C) Beast explicitly closes the stream. Do not continue tuning keepalive blindly until this distinction is observed.
+- Do not change camera/WebRTC code for this issue. Camera 0.5.10 media-toggle baseline is physically verified and should remain untouched unless new evidence directly implicates it.
+- Current HEAD at checkpoint: 1535c45 (live backup 2026-09-27 18:31:16), working tree was clean when checkpoint inspection was performed.
