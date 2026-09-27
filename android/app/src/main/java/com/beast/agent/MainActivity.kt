@@ -203,7 +203,22 @@ class MainActivity : ComponentActivity() {
         }
         updatePermissionUi()
         refreshBackgroundStatus()
-    }    private fun enrollAndConnect(){
+        prepareCameraFgsIfPossible()
+    }
+    private fun prepareCameraFgsIfPossible(){
+        if(!enrolled || !hasCameraPermission())return
+        if(!getSharedPreferences("beast",MODE_PRIVATE).getBoolean(CAMERA_REMOTE_CONSENT,false))return
+        try{
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this,CameraAgentService::class.java).setAction(CameraAgentService.ACTION_PREPARE_CAMERA_FGS)
+            )
+            postStatus("Agent service running","Camera background capability prepared while Beast is visible")
+        }catch(t:Throwable){
+            android.util.Log.e("BeastFGS","PREPARE_CAMERA_FGS_REQUEST_FAILED",t)
+        }
+    }
+    private fun enrollAndConnect(){
         val code=codeInput.text.toString().trim()
         if(code.length<6){postStatus("Enrollment code required","Enter the code from your administrator");return}
         client?.close()
@@ -325,7 +340,8 @@ class MainActivity : ComponentActivity() {
         val granted=results.firstOrNull()==PackageManager.PERMISSION_GRANTED
         updatePermissionUi()
         if(granted){
-            postStatus("Agent service running","Camera permission granted • waiting for approved camera requests")
+            postStatus("Agent service running","Camera permission granted • preparing background camera capability")
+            prepareCameraFgsIfPossible()
             pendingPermissionCommand?.let{confirmCameraCommand(it);pendingPermissionCommand=null}
         }else{
             postStatus("Agent service running","Camera permission not granted • camera module unavailable")
