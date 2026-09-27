@@ -60,16 +60,9 @@ class CameraAgentService: LifecycleService() {
         createChannel()
         BeastManagement.provision(this)
         startAgentForeground()
-        val initialPrefs=getSharedPreferences("beast",MODE_PRIVATE)
-        val initialCameraGranted=ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED
-        val initialRemoteConsent=initialPrefs.getBoolean("camera_remote_consent",false)
-        if(initialCameraGranted && initialRemoteConsent){
-            // When the service is first created from a visible Activity, prepare the
-            // CAMERA-capable FGS immediately. This is intentionally retained after the
-            // camera session stops so a later remote request does not need to create a
-            // camera FGS from the background.
-            prepareCameraForeground()
-        }
+        // Do not promote to CAMERA FGS during service creation. Android 14+ treats
+        // CAMERA as a while-in-use FGS type; the notification interaction is the
+        // explicit user action that will trigger camera-FGS promotion.
         connect()
     }
 
