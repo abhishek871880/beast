@@ -249,11 +249,23 @@ class CameraAgentService: LifecycleService() {
             }
             return
         }
-        val pi=PendingIntent.getActivity(this,commandId.hashCode(),open,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        // The notification itself is the explicit user interaction point.
+        // It goes directly to the already-running agent service; MainActivity is not opened.
+        val cameraIntent=Intent(this,CameraAgentService::class.java).apply {
+            action=ACTION_CONFIRM_CAMERA
+            putExtra(EXTRA_COMMAND_ID,commandId)
+        }
+        val pi=if(Build.VERSION.SDK_INT>=26){
+            PendingIntent.getForegroundService(this,commandId.hashCode(),cameraIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }else{
+            PendingIntent.getService(this,commandId.hashCode(),cameraIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
         val n=NotificationCompat.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle("Camera session requested")
-            .setContentText("Open Beast Agent to review the administrator camera request.")
+            .setContentText("Tap to start the approved camera session.")
             .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi)
             .setExtras(android.os.Bundle().apply {
                 putString(EXTRA_CAMERA_NOTIFICATION_COMMAND_ID,commandId)
