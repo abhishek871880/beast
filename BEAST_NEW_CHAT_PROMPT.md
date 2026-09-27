@@ -358,3 +358,9 @@ CAMERA 60S INACTIVITY FIX — 2026-09-27 05:14 UTC
 - No physical phone result yet: adb currently reports no connected devices.
 - Test Device Admin, Companion, visible-start camera FGS/background persistence, gRPC media toggle, and FCM wake/reconnect on the real Android 16/Tecno device before changing production architecture.
 - Do not use Accessibility to invisibly auto-click notification controls as a camera security-boundary bypass; manual notification interaction is the legitimate fallback.
+
+
+## 2026-09-27 - Physical-device-admin test APK staged
+- Fresh Device Admin/systemExempted test APK is in the canonical android/app/build/outputs/apk/debug/app-debug.apk and is therefore automatically served by the existing Platform Owner panel Client APK -> Download latest APK route.
+- SHA-256 A0A7863BC852C24B97061603749716875A5FAB6661AB083D2F9EB2BF1059AF7E; size 21,285,592 bytes; build 06:54:13 +05:30.
+- Device Owner remains excluded; physical phone validation is pending.

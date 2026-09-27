@@ -953,3 +953,15 @@ Update this checkpoint and the master/backup/new-chat documents after each signi
 - Physical Android testing is currently blocked because adb reports no connected device. No claim of phone-side success has been made.
 - Next physical tests: Device Admin + systemExempted, Companion association/background survival, visible-start camera FGS then lock/background, remote gRPC media toggle, and FCM wake/reconnect.
 - Accessibility will not be used to invisibly auto-tap notification controls to bypass Android's camera/user-interaction boundary. A normal user notification interaction remains a legitimate fallback to test.
+
+
+## 2026-09-27 - Physical-device-admin test APK staged in server panel
+- User correctly reminded that Beast APK delivery is through the existing Platform Owner panel, not a manual Desktop APK handoff.
+- Rebuilt the current Android test APK after reapplying the normal Device Admin -> systemExempted FGS test change. Device Owner remains excluded.
+- Fresh APK: android/app/build/outputs/apk/debug/app-debug.apk
+- Fresh SHA-256: A0A7863BC852C24B97061603749716875A5FAB6661AB083D2F9EB2BF1059AF7E
+- Size: 21,285,592 bytes; build timestamp: 2026-09-27 06:54:13 +05:30.
+- Existing server APK routes were verified in server/src/grpc-server.js: /api/debug-apk-info and /api/debug-apk. They read the canonical build output directly, so rebuilding automatically stages the fresh APK for the Platform Owner panel.
+- Canonical HTTP 8789 and gRPC 50053 are listening. Unauthenticated direct APK-info access correctly returns 403; the route remains platform-admin/session protected as designed.
+- Platform Owner panel already contains the Client APK card and Download latest APK action pointing to /api/debug-apk; no separate upload/copy route is required.
+- Physical phone test is still pending. Do not claim Device Admin camera background success until the user tests this fresh APK on the real phone.
