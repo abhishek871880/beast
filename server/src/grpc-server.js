@@ -16,7 +16,11 @@ const def=protoLoader.loadSync(PROTO,{keepCase:false,longs:String,enums:String,d
 const pkg=grpc.loadPackageDefinition(def).beast.v1;
 
 const tenantData=JSON.parse(fs.readFileSync(TENANT_DATA,'utf8'));
-const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),streamMeta=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map(),cameraViewerSessions=new Map(),cameraLifecycle=new Map();`r`nconst STREAM_LIVENESS_GRACE_MS=15000;`r`nfunction streamOnline(id){const s=streams.get(id);if(s)return true;const meta=streamMeta.get(id);return !!meta&&meta.disconnectedAt>0&&(Date.now()-meta.disconnectedAt)<STREAM_LIVENESS_GRACE_MS}`r`nfunction streamStatus(id){const meta=streamMeta.get(id);return {online:streamOnline(id),connected:!!streams.get(id),lastConnectedAt:meta?.connectedAt||0,lastDisconnectedAt:meta?.disconnectedAt||0,lastDisconnectReason:meta?.disconnectReason||null}}`r`n
+const devices=new Map((tenantData.devices||[]).map(d=>[d.deviceId,d])),streams=new Map(),streamMeta=new Map(),tokens=new Map(),cameraFrames=new Map(),sessions=new Map(),cameraSockets=new Map(),cameraViewerSessions=new Map(),cameraLifecycle=new Map();
+const STREAM_LIVENESS_GRACE_MS=15000;
+function streamOnline(id){const s=streams.get(id);if(s)return true;const meta=streamMeta.get(id);return !!meta&&meta.disconnectedAt>0&&(Date.now()-meta.disconnectedAt)<STREAM_LIVENESS_GRACE_MS}
+function streamStatus(id){const meta=streamMeta.get(id);return {online:streamOnline(id),connected:!!streams.get(id),lastConnectedAt:meta?.connectedAt||0,lastDisconnectedAt:meta?.disconnectedAt||0,lastDisconnectReason:meta?.disconnectReason||null}}
+
 for(const d of devices.values())d.cameraWebRtcActive=false;
 const clients=new Map(tenantData.clients.map(c=>[c.clientId,c]));
 const users=new Map(tenantData.users.map(u=>[u.userId,u]));
@@ -416,5 +420,6 @@ const adminHttp=adminServer();
 attachCameraWebSocket(adminHttp);
 adminHttp.listen(httpPort,httpHost,()=>console.log('BEAST_ADMIN_READY http://'+httpHost+':'+httpPort));
 export {grpcServer,devices,streams,cameraFrames,sendCommand};
+
 
 
