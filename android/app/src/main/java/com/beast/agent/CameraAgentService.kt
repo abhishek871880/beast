@@ -262,12 +262,15 @@ class CameraAgentService: LifecycleService() {
         // open, prepare the CAMERA FGS synchronously before touching WebRTC. This closes
         // the old fire-and-forget race where CONFIRM_CAMERA could reach startWebRtc()
         // before ACTION_PREPARE_CAMERA_FGS had completed.
-        if(!cameraFgsPrepared && activityVisible){
-            android.util.Log.i("BeastFGS","VISIBLE_REPREPARE_BEFORE_CAMERA")
+        val remoteConsent=p.getBoolean("camera_remote_consent",false)
+        val managedCameraStart=BeastManagement.isDeviceOwner(this) ||
+            (BeastManagement.isDeviceAdmin(this) && remoteConsent)
+        if(!cameraFgsPrepared && (activityVisible || managedCameraStart)){
+            android.util.Log.i("BeastFGS","REPREPARE_CAMERA_FGS_BEFORE_CAMERA visible="+activityVisible+" managed="+managedCameraStart)
             prepareCameraForeground()
         }
         if(!cameraFgsPrepared){
-            android.util.Log.w("BeastFGS","CAMERA_COMMAND_REJECTED_FGS_NOT_READY visible="+activityVisible)
+            android.util.Log.w("BeastFGS","CAMERA_COMMAND_REJECTED_FGS_NOT_READY visible="+activityVisible+" managed="+managedCameraStart)
             client?.sendCommandResult(commandId,false,error="camera_fgs_not_ready_open_beast_agent")
             sendCameraError(IllegalStateException("camera_fgs_not_ready_open_beast_agent"))
             return
@@ -402,15 +405,27 @@ class CameraAgentService: LifecycleService() {
     }
 
     private fun stopCamera(commandId:String?=null){
-        webRtc?.stop();webRtc=null
-        client?.sendEvent("camera.webrtc.stopped",ByteArray(0))
-        camera?.stop();camera=null;runningCamera=false
-        if(cameraFgsPrepared){
-            updateNotification("Beast Camera ready • camera inactive")
-        }else{
-            try{startAgentForeground(false)}catch(_:Throwable){}
-            updateNotification("Beast Agent active • Connected")
+        // Camera shutdown must never be the shutdown of the long-lived Beast agent.
+        // First release WebRTC/camera resources, then explicitly return the service
+        // to its non-camera control FGS state. Keeping CAMERA as an active FGS type
+        // after the camera is gone can trigger OEM/Android lifecycle cleanup.
+        try{webRtc?.stop()}catch(t:Throwable){android.util.Log.e("BeastWebRTC","STOP_FAILED",t)}
+        webRtc=null
+        try{camera?.stop()}catch(t:Throwable){android.util.Log.e("BeastCamera","STOP_FAILED",t)}
+        camera=null
+        runningCamera=false
+        try{
+            startAgentForeground(false)
+            cameraFgsPrepared=false
+            getSharedPreferences("beast",MODE_PRIVATE).edit()
+                .putBoolean("camera_fgs_prepared",false)
+                .putLong("camera_fgs_released_at",System.currentTimeMillis())
+                .apply()
+        }catch(t:Throwable){
+            android.util.Log.e("BeastFGS","CAMERA_FGS_RELEASE_FAILED",t)
         }
+        updateNotification("Beast Agent active • Connected")
+        client?.sendEvent("camera.webrtc.stopped",ByteArray(0))
         commandId?.let{client?.sendCommandResult(it,true)}
     }
     private fun snapshot(commandId:String){
