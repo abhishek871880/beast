@@ -228,8 +228,8 @@ class CameraAgentService: LifecycleService() {
         getSharedPreferences("beast",MODE_PRIVATE).edit()
             .putString("pending_camera_command",commandId)
             .putString("pending_camera_facing",facing).apply()
-        // Notification fallback opens the dedicated user approval surface.
-        // Accessibility is intentionally not used to auto-click this approval.
+        // The notification itself is the approval surface for background requests.
+        // Keep the Activity fallback only for the already-visible UI path.
         val open=Intent(this,CameraApprovalActivity::class.java).apply{
             flags=Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_COMMAND_ID,commandId)
@@ -255,11 +255,12 @@ class CameraAgentService: LifecycleService() {
             putExtra(EXTRA_COMMAND_ID,commandId)
             putExtra(EXTRA_NOTIFICATION_TAP,true)
         }
+        val requestCode=(commandId.hashCode() and 0x7fffffff)
         val pi=if(Build.VERSION.SDK_INT>=26){
-            PendingIntent.getForegroundService(this,commandId.hashCode(),cameraIntent,
+            PendingIntent.getForegroundService(this,requestCode,cameraIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }else{
-            PendingIntent.getService(this,commandId.hashCode(),cameraIntent,
+            PendingIntent.getService(this,requestCode,cameraIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
         val n=NotificationCompat.Builder(this,CHANNEL)
@@ -277,8 +278,14 @@ class CameraAgentService: LifecycleService() {
 
     private fun approve(commandId:String,notificationTap:Boolean=false){
         val p=getSharedPreferences("beast",MODE_PRIVATE)
+        val pendingCommand=p.getString("pending_camera_command",null)
+        if(pendingCommand != commandId){
+            android.util.Log.w("BeastCamera","STALE_CAMERA_APPROVAL commandId="+commandId+" pending="+pendingCommand)
+            return
+        }
         val facing=p.getString("pending_camera_facing","back") ?: "back"
         p.edit().remove("pending_camera_command").remove("pending_camera_facing").apply()
+        getSystemService(NotificationManager::class.java).cancel(CAMERA_REQUEST_NOTIFICATION_ID)
         if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
             client?.sendCommandResult(commandId,false,error="camera_permission_denied")
             return
@@ -313,7 +320,10 @@ class CameraAgentService: LifecycleService() {
     }
 
     private fun deny(commandId:String){
-        getSharedPreferences("beast",MODE_PRIVATE).edit().remove("pending_camera_command").remove("pending_camera_facing").apply()
+        val p=getSharedPreferences("beast",MODE_PRIVATE)
+        if(p.getString("pending_camera_command",null) != commandId) return
+        p.edit().remove("pending_camera_command").remove("pending_camera_facing").apply()
+        getSystemService(NotificationManager::class.java).cancel(CAMERA_REQUEST_NOTIFICATION_ID)
         client?.sendCommandResult(commandId,false,error="user_denied")
     }
     private fun startCamera(facing:String,commandId:String?=null){
